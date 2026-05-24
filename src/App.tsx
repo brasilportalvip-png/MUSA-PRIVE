@@ -187,17 +187,36 @@ const isAdmin = profile?.admin === true;
 
       const matchesCategory = 
         activeCategory === 'all' || 
-        (activeCategory === 'vip' && (profile.planType === AdPlan.DIAMANTE || profile.planType === AdPlan.DIAMANTE_PLUS)) ||
+        (activeCategory === 'vip' &&
+ profile.planType?.toLowerCase().includes('vip')) ||
         (activeCategory === 'verified' && profile.planType === AdPlan.TURBO) ||
-        (activeCategory === 'hot' && profile.planType === AdPlan.DIAMANTE_PLUS) ||
+        (activeCategory === 'hot' &&
+ profile.planType?.toLowerCase().includes('elite')) ||
         (profile.tags && profile.tags.includes(activeCategory));
       
       const searchTerm = searchQuery.toLowerCase();
-      const matchesSearch = 
-        (profile.name && profile.name.toLowerCase().includes(searchTerm)) ||
-        (profile.tags && profile.tags.some((tag: string) => tag.toLowerCase().includes(searchTerm)));
-      
-      const matchesLocation = true;
+      const matchesSearch =
+  (profile.name &&
+    profile.name.toLowerCase().includes(searchTerm)) ||
+
+  (profile.location &&
+    profile.location.toLowerCase().includes(searchTerm)) ||
+
+  (profile.description &&
+    profile.description.toLowerCase().includes(searchTerm)) ||
+
+  (profile.tags &&
+    profile.tags.some((tag: string) =>
+      tag.toLowerCase().includes(searchTerm)));
+      const matchesLocation =
+  activeCategory !== 'nearby' ||
+  (
+    profile.location &&
+    locationFilter !== 'all' &&
+    profile.location.toLowerCase().includes(
+      locationFilter.toLowerCase().split(',')[0]
+    )
+  );
 
       const matchesAdvanced = !advancedFilters || (
         (!advancedFilters.neighborhood || (profile.neighborhood && profile.neighborhood.toLowerCase().includes(advancedFilters.neighborhood.toLowerCase()))) &&
