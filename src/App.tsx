@@ -190,7 +190,6 @@ const isAdmin = profile?.admin === true;
         (activeCategory === 'vip' &&
  profile.planType?.toLowerCase().includes('vip')) ||
 
-(activeCategory === 'nearby') ||
 
 (activeCategory === 'hot' &&
  profile.planType?.toLowerCase().includes('elite')) ||
