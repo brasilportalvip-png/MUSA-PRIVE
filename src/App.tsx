@@ -418,7 +418,7 @@ const currentTab = useMemo(() => {
           onOpenDashboard={() => setShowUserDashboard(true)}
           onNavigateHome={handleResetFilters}
         />
-        <main className="flex-1 overflow-y-auto scroll-smooth">
+        <main className="flex-1 scroll-smooth">
           {showUserDashboard ? (
             <UserDashboard 
               onClose={() => setShowUserDashboard(false)} 

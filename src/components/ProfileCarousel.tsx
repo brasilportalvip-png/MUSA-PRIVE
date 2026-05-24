@@ -1,5 +1,6 @@
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation, Pagination } from 'swiper/modules';
+import { FreeMode, Navigation, Pagination } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/pagination';
@@ -21,7 +22,7 @@ export default function ProfileCarousel({
   if (!profiles.length) return null;
 
   return (
-    <section className="mb-16">
+    <section className="mb-16 overflow-hidden">
 
       <div className="flex items-center justify-between mb-6">
 
@@ -32,9 +33,10 @@ export default function ProfileCarousel({
       </div>
 
       <Swiper
-modules={[Navigation, Pagination]}
+modules={[FreeMode, Navigation, Pagination]}
   spaceBetween={20}
-  slidesPerView={1.2}
+  slidesPerView={'auto'}
+freeMode={true}
   grabCursor={true}
   navigation={true}
   pagination={{ clickable: true }}
