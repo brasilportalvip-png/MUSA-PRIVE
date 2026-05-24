@@ -57,6 +57,13 @@ export default function Hero({ onSearch, onLocationChange, onAnuncieAgora, curre
   };
 
   return (
+<div className="w-full mb-10 overflow-hidden rounded-3xl border border-musa-pink/20 shadow-2xl shadow-musa-pink/10">
+  <img
+    src="https://portalvipbrasil.com.br/wp-content/uploads/2026/05/banner-musa.webp.png"
+    alt="Banner Musa Privé"
+    className="w-full object-cover"
+  />
+</div>
     <section className="relative pt-32 pb-20 overflow-hidden">
       {/* Abstract Background Elements */}
       <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-musa-pink/10 rounded-full blur-[120px] -z-10" />
