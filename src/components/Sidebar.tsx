@@ -50,7 +50,7 @@ export default function Sidebar({
             <CategoryLink label="Ver Todas" color="bg-gray-300" onClick={onResetFilters} />
             <CategoryLink label="Vip Diamond" color="bg-musa-gold" onClick={() => onCategoryChange('vip')} />
             <CategoryLink label="Mais Quentes" color="bg-orange-500" onClick={() => onCategoryChange('hot')} />
-            <CategoryLink label="Verificadas" color="bg-musa-pink" onClick={() => onCategoryChange('verified')} />
+            <CategoryLink label="Perto de Mim" color="bg-musa-pink" onClick={() => onCategoryChange('nearby')} />
             <CategoryLink label="Novidades" color="bg-zinc-600" onClick={() => { onCategoryChange('all'); onSortChange('recent'); }} />
           </div>
         </div>
