@@ -1,5 +1,8 @@
 import { Swiper, SwiperSlide } from 'swiper/react';
+import { Navigation, Pagination } from 'swiper/modules';
 import 'swiper/css';
+import 'swiper/css/navigation';
+import 'swiper/css/pagination';
 
 import ProfileCard from './ProfileCard';
 
@@ -29,8 +32,12 @@ export default function ProfileCarousel({
       </div>
 
       <Swiper
-        spaceBetween={20}
-        slidesPerView={1.2}
+modules={[Navigation, Pagination]}
+  spaceBetween={20}
+  slidesPerView={1.2}
+  grabCursor={true}
+  navigation={true}
+  pagination={{ clickable: true }}
         breakpoints={{
           640: {
             slidesPerView: 2.2,
