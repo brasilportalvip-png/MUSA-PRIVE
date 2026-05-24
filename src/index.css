@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme {
+  --color-musa-pink: #FF1493;
+  --color-musa-gold: #D4AF37;
+  --color-musa-yellow: #FFD700;
+  --color-musa-black: #0A0A0A;
+  --color-musa-dark: #1A1A1A;
+  --color-musa-zinc: #27272a;
+  
+  --font-sans: "Outfit", "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Playfair Display", serif;
+}
+
+@layer utilities {
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-musa-black text-white antialiased overflow-x-hidden;
+  }
+
+  /* Custom Scrollbar */
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 20, 147, 0.2);
+    border-radius: 10px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 20, 147, 0.5);
+  }
+  
+  /* Firefox */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 20, 147, 0.2) transparent;
+  }
+}
+
+.gradient-gold {
+  background: linear-gradient(135deg, var(--color-musa-gold), var(--color-musa-yellow));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.gradient-pink {
+  background: linear-gradient(135deg, var(--color-musa-pink), #ff69b4);
+}
+
+.premium-border {
+  border: 1px solid var(--color-musa-gold);
+}

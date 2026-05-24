@@ -1,0 +1,72 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 3. Path Variable Hardening
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 2. Validation Blueprints
+    function isValidProfile(data) {
+      return (data.name is string && data.name.size() > 0 && data.name.size() <= 150) &&
+             ((data.age is int || data.age is number) && data.age >= 18 && data.age <= 100) &&
+             (data.location is string && data.location.size() <= 300) &&
+             (!data.keys().hasAny(['price']) || (data.price is string && data.price.size() <= 100)) &&
+             (!data.keys().hasAny(['phone']) || (data.phone is string && data.phone.size() <= 25)) &&
+             (!data.keys().hasAny(['userId']) || data.userId == request.auth.uid);
+    }
+
+    // Profiles Collection
+    match /profiles/{profileId} {
+      allow read: if true;
+      
+      allow create: if isSignedIn() && isValidId(profileId) &&
+                      incoming().keys().hasAll(['name', 'age', 'location', 'userId', 'createdAt']) &&
+                      isValidProfile(incoming()) &&
+                      incoming().userId == request.auth.uid &&
+                      incoming().createdAt == request.time;
+
+      allow update: if isOwner(existing().userId) && isValidId(profileId) &&
+                      isValidProfile(incoming()) &&
+                      (!incoming().keys().hasAny(['userId']) || incoming().userId == existing().userId) &&
+                      (!incoming().keys().hasAny(['createdAt']) || incoming().createdAt == existing().createdAt) &&
+                      (!incoming().keys().hasAny(['updatedAt']) || incoming().updatedAt == request.time);
+
+      allow delete: if isOwner(existing().userId);
+    }
+
+    // Users Collection
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      
+      allow create: if isOwner(userId) && 
+                      incoming().createdAt == request.time;
+
+      allow update: if isOwner(userId) && 
+                      (!incoming().keys().hasAny(['updatedAt']) || incoming().updatedAt == request.time);
+
+      allow delete: if isOwner(userId);
+    }
+  }
+}
