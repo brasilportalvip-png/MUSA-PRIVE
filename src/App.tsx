@@ -189,13 +189,20 @@ const isAdmin = profile?.admin === true;
         activeCategory === 'all' || 
         (activeCategory === 'vip' &&
  profile.planType?.toLowerCase().includes('vip')) ||
-        (activeCategory === 'verified' && profile.planType === AdPlan.TURBO) ||
+        (activeCategory === 'nearby' &&
+  profile.location &&
+  locationFilter !== 'all' &&
+  profile.location.toLowerCase().includes(
+    locationFilter.toLowerCase().split(',')[0]
+  )) ||
         (activeCategory === 'hot' &&
  profile.planType?.toLowerCase().includes('elite')) ||
         (profile.tags && profile.tags.includes(activeCategory));
       
       const searchTerm = searchQuery.toLowerCase();
       const matchesSearch =
+  searchQuery === '' ||
+
   (profile.name &&
     profile.name.toLowerCase().includes(searchTerm)) ||
 
@@ -207,16 +214,8 @@ const isAdmin = profile?.admin === true;
 
   (profile.tags &&
     profile.tags.some((tag: string) =>
-      tag.toLowerCase().includes(searchTerm)));
-      const matchesLocation =
-  activeCategory !== 'nearby' ||
-  (
-    profile.location &&
-    locationFilter !== 'all' &&
-    profile.location.toLowerCase().includes(
-      locationFilter.toLowerCase().split(',')[0]
-    )
-  );
+      tag.toLowerCase().includes(searchTerm)
+    ));
 
       const matchesAdvanced = !advancedFilters || (
         (!advancedFilters.neighborhood || (profile.neighborhood && profile.neighborhood.toLowerCase().includes(advancedFilters.neighborhood.toLowerCase()))) &&
@@ -230,7 +229,7 @@ const isAdmin = profile?.admin === true;
       // Only show online profiles in public list
       const isOnline = profile.online !== false;
 
-      return matchesCategory && matchesSearch && matchesLocation && matchesAdvanced && isOnline;
+      return matchesCategory && matchesSearch && matchesAdvanced && isOnline;
     });
   }, [allProfiles, activeCategory, searchQuery, locationFilter, advancedFilters]);
 
