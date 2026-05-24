@@ -190,20 +190,9 @@ const isAdmin = profile?.admin === true;
         (activeCategory === 'vip' &&
  profile.planType?.toLowerCase().includes('vip')) ||
 
+(activeCategory === 'nearby') ||
 
-
-        (activeCategory === 'nearby' &&
-  profile.location &&
-  (
-    profile.location.toLowerCase().includes('sp') ||
-    profile.location.toLowerCase().includes('são paulo') ||
-    profile.location.toLowerCase().includes('campinas')
-  )) ||
-
-
-
-
-        (activeCategory === 'hot' &&
+(activeCategory === 'hot' &&
  profile.planType?.toLowerCase().includes('elite')) ||
         (profile.tags && profile.tags.includes(activeCategory));
       
