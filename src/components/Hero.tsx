@@ -58,11 +58,11 @@ export default function Hero({ onSearch, onLocationChange, onAnuncieAgora, curre
 
   return (
   <>
-    <div className="max-w-7xl mx-auto mt-8 mb-10 overflow-hidden rounded-3xl border border-musa-pink/20 shadow-2xl shadow-musa-pink/10">
+    <div className="max-w-7xl mx-auto mt-8 mb-10 rounded-3xl border border-musa-pink/20 shadow-2xl shadow-musa-pink/10 bg-black">
       <img
         src="https://portalvipbrasil.com.br/wp-content/uploads/2026/05/banner-musa.webp.png"
         alt="Banner Musa Privé"
-        className="w-full h-[300px] object-cover"
+        className="w-full h-auto object-contain"
       />
     </div>
 
