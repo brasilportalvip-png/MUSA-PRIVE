@@ -189,12 +189,21 @@ const isAdmin = profile?.admin === true;
         activeCategory === 'all' || 
         (activeCategory === 'vip' &&
  profile.planType?.toLowerCase().includes('vip')) ||
+
         (activeCategory === 'nearby' &&
   profile.location &&
   locationFilter !== 'all' &&
-  profile.location.toLowerCase().includes(
-    locationFilter.toLowerCase().split(',')[0]
+  (
+    profile.location.toLowerCase().includes(
+      locationFilter.toLowerCase().split(',')[0].trim()
+    ) ||
+
+    profile.location.toLowerCase().includes(
+      locationFilter.toLowerCase().split(',')[1]?.trim() || ''
+    )
   )) ||
+
+
         (activeCategory === 'hot' &&
  profile.planType?.toLowerCase().includes('elite')) ||
         (profile.tags && profile.tags.includes(activeCategory));
