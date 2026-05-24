@@ -6,7 +6,7 @@ const CATEGORIES = [
   { id: 'hot', icon: Flame, name: "Mais Quentes", color: "text-orange-500" },
   { id: 'vip', icon: Sparkles, name: "Vips", color: "text-amber-400" },
   { id: 'verified', icon: Camera, name: "Verificadas", color: "text-musa-pink" },
-  { id: 'near', icon: MapPin, name: "Perto de Mim", color: "text-blue-400" },
+  
 ];
 
 interface CategoryBarProps {
