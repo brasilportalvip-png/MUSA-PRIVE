@@ -190,18 +190,17 @@ const isAdmin = profile?.admin === true;
         (activeCategory === 'vip' &&
  profile.planType?.toLowerCase().includes('vip')) ||
 
+
+
         (activeCategory === 'nearby' &&
   profile.location &&
-  locationFilter !== 'all' &&
   (
-    profile.location.toLowerCase().includes(
-      locationFilter.toLowerCase().split(',')[0].trim()
-    ) ||
-
-    profile.location.toLowerCase().includes(
-      locationFilter.toLowerCase().split(',')[1]?.trim() || ''
-    )
+    profile.location.toLowerCase().includes('sp') ||
+    profile.location.toLowerCase().includes('são paulo') ||
+    profile.location.toLowerCase().includes('campinas')
   )) ||
+
+
 
 
         (activeCategory === 'hot' &&
