@@ -1,6 +1,6 @@
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation, Pagination } from 'swiper/modules';
-import { FreeMode, Navigation, Pagination } from 'swiper/modules';
+import { Autoplay, FreeMode, Navigation, Pagination } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/pagination';
@@ -33,7 +33,11 @@ export default function ProfileCarousel({
       </div>
 
       <Swiper
-modules={[FreeMode, Navigation, Pagination]}
+modules={[Autoplay, FreeMode, Navigation, Pagination]}
+autoplay={{
+  delay: 2500,
+  disableOnInteraction: false,
+}}
   spaceBetween={20}
   slidesPerView={'auto'}
 freeMode={true}
