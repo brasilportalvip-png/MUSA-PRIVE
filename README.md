@@ -23,7 +23,7 @@ Site: https://www.musaprive.net
 - **Segurança**: veja [`docs/SEGURANCA.md`](docs/SEGURANCA.md). Dez falhas graves foram corrigidas.
 
 ## Publicar em produção (Vercel)
-1. Faça merge do PR. A Vercel publica sozinha.
+1. Dê dois cliques em **`ENVIAR-PARA-GITHUB.cmd`**. Ele envia a branch `musa-prive-v2` e abre a página do Pull Request: clique em **Create pull request** e depois em **Merge**. A Vercel publica sozinha.
 2. Em Vercel → Settings → Environment Variables, cadastre as variáveis do `.env.example`.
 3. Publique as regras do Firebase (uma única vez e a cada mudança):
    ```
