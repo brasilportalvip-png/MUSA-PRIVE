@@ -2,6 +2,7 @@ import { User, Heart, LogOut, Crown, LayoutDashboard, ShieldCheck } from 'lucide
 import { useAuth } from '../lib/AuthContext';
 import Logo from './Logo';
 import LiveClock from './LiveClock';
+import InstallAppButton from './InstallAppButton';
 import { SUPPORT_WHATSAPP_LINK } from '../constants';
 
 interface Props {
@@ -42,6 +43,7 @@ export default function Header({ onShowPricing, onOpenAuth, onOpenDashboard, onO
         </div>
 
         <div className="flex items-center gap-2 md:gap-3">
+          <InstallAppButton />
           <button onClick={onShowFavorites} className="relative p-2 text-musa-pink hover:scale-110 transition-transform" aria-label="Favoritas">
             <Heart size={20} />
             {favoritesCount > 0 && (

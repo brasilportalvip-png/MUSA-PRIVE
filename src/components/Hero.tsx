@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from 'motion/react';
 import { ShieldCheck, Zap, MapPin, Search, SlidersHorizontal, BadgeCheck, Lock, Sparkles, ArrowRight, Crown } from 'lucide-react';
 import { useState } from 'react';
+import { InstallAppHeroButton } from './InstallAppButton';
 import { CITIES } from '../../shared/cities';
 
 export interface AdvancedFilters {
@@ -161,6 +162,7 @@ export default function Hero({ onSearch, onCityChange, city, detectedCity, onAnu
               className="w-full sm:w-auto px-9 py-4 border-2 border-musa-gold text-musa-gold rounded-full font-black text-base hover:bg-musa-gold hover:text-black hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2">
               <Zap size={18} fill="currentColor" /> Anunciar grátis por 45 dias
             </button>
+            <InstallAppHeroButton />
           </motion.div>
 
           {/* Selos de confiança */}
