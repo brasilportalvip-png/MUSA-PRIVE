@@ -24,6 +24,7 @@ import { api } from './lib/api';
 import { serverNow, useServerNow } from './lib/serverTime';
 import { DEMO_MODE, PLAN_ORDER, PlanId, isProfilePublic, normalizePlanId, toMillis, SUPPORT_WHATSAPP_LINK, TRIAL_DAYS } from './constants';
 import { CITIES, CITY_BY_SLUG, matchCity } from '../shared/cities';
+import { InstallAppBanner } from './components/InstallAppButton';
 import { demoProfiles } from './lib/demo';
 
 type Intent = null | 'create' | 'dashboard' | { plan: PlanId };
@@ -345,6 +346,7 @@ export default function App() {
       {showAdmin && isAdmin && <AdminDashboard onClose={() => setShowAdmin(false)} onOpenProfile={(p) => openProfile(p)} />}
 
       <CtaPopup messages={ctaMessages} paused={anyModal} />
+      {!anyModal && <InstallAppBanner />}
 
       <AnimatePresence>
         {toast && (
