@@ -2,11 +2,10 @@
 
 Site: https://www.musaprive.net
 
-## Teste rápido no Windows
-1. Extraia o ZIP.
-2. Dê dois cliques em **`INSTALAR.cmd`**. Ele confere o Node.js, instala as dependências, cria o `.env`, roda os testes e compila.
-3. Dê dois cliques em **`INICIAR-TESTE.cmd`**. O site abre em http://localhost:3000.
-   - Sem Firebase Admin configurado, use o modo demonstração: no `.env`, coloque `VITE_DEMO_MODE=true`.
+## Windows: um único arquivo
+Extraia o ZIP e clique duas vezes em **`MUSA-PRIVE.cmd`**. Ele instala, roda os testes, compila, faz o **teste de usuário real** (um navegador de verdade usando o site no computador e no celular), envia para o GitHub, abre o PR e abre o site em http://localhost:3000.
+
+Para testar também o login real, coloque `E2E_EMAIL` e `E2E_PASSWORD` de uma conta de teste no `.env`. Para testar o site que já está no ar: `npm run e2e:prod`.
 
 ## O que mudou nesta versão
 - **Relógio oficial do servidor** (horário de Brasília), que aparece no topo do site e nos painéis.
@@ -23,7 +22,7 @@ Site: https://www.musaprive.net
 - **Segurança**: veja [`docs/SEGURANCA.md`](docs/SEGURANCA.md). Dez falhas graves foram corrigidas.
 
 ## Publicar em produção (Vercel)
-1. Dê dois cliques em **`ENVIAR-PARA-GITHUB.cmd`**. Ele envia a branch `musa-prive-v2` e abre a página do Pull Request: clique em **Create pull request** e depois em **Merge**. A Vercel publica sozinha.
+1. Rode o **`MUSA-PRIVE.cmd`** e, na aba do GitHub que ele abre, clique em **Merge pull request**. A Vercel publica sozinha.
 2. Em Vercel → Settings → Environment Variables, cadastre as variáveis do `.env.example`.
 3. Publique as regras do Firebase (uma única vez e a cada mudança):
    ```

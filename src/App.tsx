@@ -16,7 +16,6 @@ import AdminDashboard from './components/AdminDashboard';
 import ProfileModal from './components/ProfileModal';
 import CtaPopup, { CtaMessage } from './components/CtaPopup';
 import SeoContent from './components/SeoContent';
-import AgeGate from './components/AgeGate';
 import Logo from './components/Logo';
 import { PublicProfile } from './components/ProfileCard';
 import { db } from './lib/firebase';
@@ -232,7 +231,6 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen font-sans selection:bg-musa-gold selection:text-black">
-      <AgeGate />
       <Sidebar onNavigateHome={goHome} onShowPricing={() => setView('pricing')} onShowCreateAd={startCreate} onOpenDashboard={() => setShowDash(true)} onJump={jump} currentTab={showDash ? 'dashboard' : view} />
 
       <div className="flex-1 flex flex-col min-h-screen min-w-0">

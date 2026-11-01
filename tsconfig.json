@@ -17,5 +17,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src", "shared", "backend", "api", "scripts", "tests", "server.ts", "vite.config.ts"]
+  "include": ["src", "shared", "backend", "api", "scripts", "tests", "e2e", "server.ts", "vite.config.ts", "playwright.config.ts"]
 }

@@ -4,6 +4,8 @@ dist/
 coverage/
 .DS_Store
 *.log
+log.txt
+relatorio-testes/
+test-results/
 .env*
 !.env.example
-instalar-log.txt
