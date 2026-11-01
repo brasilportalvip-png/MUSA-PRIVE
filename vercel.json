@@ -56,6 +56,10 @@
   ],
   "rewrites": [
     {
+      "source": "/acompanhantes",
+      "destination": "/acompanhantes.html"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/router?__path=api/:path*"
     },

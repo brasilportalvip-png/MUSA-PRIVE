@@ -58,7 +58,16 @@ async function start() {
   } else {
     const dist = path.join(process.cwd(), 'dist');
     app.use('/assets', express.static(path.join(dist, 'assets'), { immutable: true, maxAge: '1y' }));
-    app.use(express.static(dist, { extensions: ['html'], index: 'index.html', maxAge: '1h' }));
+    // URL limpa: /acompanhantes → acompanhantes.html (mesmo existindo a pasta /acompanhantes/)
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+      const clean = req.path.replace(/\/+$/, '');
+      if (!clean || path.extname(clean)) return next();
+      const file = path.join(dist, clean + '.html');
+      if (file.startsWith(dist) && fs.existsSync(file)) return res.sendFile(file, { maxAge: '1h' });
+      next();
+    });
+    app.use(express.static(dist, { extensions: ['html'], index: 'index.html', redirect: false, maxAge: '1h' }));
     // Página inexistente = 404 de verdade (evita "soft 404" no Google)
     app.use((_req, res) => res.status(404).sendFile(path.join(dist, '404.html')));
   }
