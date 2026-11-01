@@ -11,7 +11,7 @@ if /i not "%~1"=="--run" (
 setlocal EnableExtensions
 title Musa Prive
 cd /d "%~dp0"
-set "BRANCH=musa-prive-v2-1"
+set "BRANCH=musa-prive-v2-2"
 set "LOG=%~dp0log.txt"
 echo Log > "%LOG%"
 echo.
@@ -56,7 +56,7 @@ if not exist ".git" goto pularpr
 git push -u origin %BRANCH% >> "%LOG%" 2>&1
 where gh >nul 2>nul
 if errorlevel 1 goto prnavegador
-gh pr create --repo brasilportalvip-png/MUSA-PRIVE --base main --head %BRANCH% --title "Musa Prive v2.1" --body "Entrada direta sem janela de idade, verificacao do Google, SEO reforcado e teste de usuario real." >> "%LOG%" 2>&1
+gh pr create --repo brasilportalvip-png/MUSA-PRIVE --base main --head %BRANCH% --title "Musa Prive v2.2 - corrige API na Vercel" --body "Corrige o carregamento da API na Vercel (ES Modules) e mensagens do painel admin." >> "%LOG%" 2>&1
 gh pr view %BRANCH% --repo brasilportalvip-png/MUSA-PRIVE --web >> "%LOG%" 2>&1
 goto abrirsite
 :prnavegador

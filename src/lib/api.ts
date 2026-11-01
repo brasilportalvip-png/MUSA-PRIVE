@@ -26,7 +26,10 @@ export async function api<T = any>(path: string, opts: { method?: 'GET' | 'POST'
   });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(data.error || `Erro ${res.status}`, res.status, data.code);
+  if (!res.ok) {
+    const msg = typeof data.error === 'string' ? data.error : data.error?.message || `Erro ${res.status} no servidor. Tente novamente em instantes.`;
+    throw new ApiError(msg, res.status, data.code || data.error?.code);
+  }
   return data as T;
 }
 

@@ -1,6 +1,6 @@
 import crypto from 'crypto';
-import { HttpError, Req, Res, readJsonBody, assertSameOrigin } from '../http';
-import { requireUser, rateLimit } from '../security';
+import { HttpError, Req, Res, readJsonBody, assertSameOrigin } from '../http.js';
+import { requireUser, rateLimit } from '../security.js';
 
 function cfg() {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME;

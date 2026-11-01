@@ -1,11 +1,11 @@
-import { HttpError, Req, Res, applyApiHeaders } from './http';
-import { saveProfile, deleteProfile, deleteAccount, me, track, report } from './handlers/profiles';
-import { createPreference, webhook, mpOauthUrl, mpOauthCallback } from './handlers/payments';
-import { signUpload } from './handlers/upload';
-import { runExpiry } from './handlers/cron';
-import { adminAction, adminStats } from './handlers/admin';
-import { sitemapProfiles, sitemapProfilesTxt, renderProfile } from './handlers/seo';
-import { time, location, health } from './handlers/misc';
+import { HttpError, Req, Res, applyApiHeaders } from './http.js';
+import { saveProfile, deleteProfile, deleteAccount, me, track, report } from './handlers/profiles.js';
+import { createPreference, webhook, mpOauthUrl, mpOauthCallback } from './handlers/payments.js';
+import { signUpload } from './handlers/upload.js';
+import { runExpiry } from './handlers/cron.js';
+import { adminAction, adminStats } from './handlers/admin.js';
+import { sitemapProfiles, sitemapProfilesTxt, renderProfile } from './handlers/seo.js';
+import { time, location, health } from './handlers/misc.js';
 
 type Handler = (req: Req, res: Res) => Promise<any>;
 

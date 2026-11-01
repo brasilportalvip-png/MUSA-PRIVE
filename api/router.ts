@@ -1,4 +1,4 @@
-import { handle } from '../backend/router';
+import { handle } from '../backend/router.js';
 
 /**
  * Função única da Vercel (o plano Hobby permite no máximo 12 funções).

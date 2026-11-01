@@ -1,9 +1,9 @@
 import fs from 'fs';
 import path from 'path';
-import { getDb } from '../firebase';
-import { Req, Res, getHeader, siteUrl } from '../http';
-import { isProfilePublic, toMillis, PLANS, normalizePlanId } from '../../shared/plans';
-import { ALL_STATIC_PATHS, INDEXNOW_KEY, SITE_NAME } from '../../shared/site';
+import { getDb } from '../firebase.js';
+import { Req, Res, getHeader, siteUrl } from '../http.js';
+import { isProfilePublic, toMillis, PLANS, normalizePlanId } from '../../shared/plans.js';
+import { ALL_STATIC_PATHS, INDEXNOW_KEY, SITE_NAME } from '../../shared/site.js';
 
 export function profileUrl(p: { id: string; slug?: string }) {
   const slug = p.slug ? `${p.slug}-` : '';

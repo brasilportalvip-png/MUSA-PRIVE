@@ -1,10 +1,15 @@
 import crypto from 'crypto';
-import { MercadoPagoConfig, Preference, Payment } from 'mercadopago';
-import { getDb, Timestamp, FieldValue } from '../firebase';
-import { HttpError, Req, Res, readJsonBody, assertSameOrigin, getHeader, getQuery, siteUrl } from '../http';
-import { requireUser, rateLimit, audit } from '../security';
-import { PLANS, PAID_PLANS, PlanId, extendExpiry, toMillis, DAY_MS } from '../../shared/plans';
-import { pingIndexNow, profileUrl } from './seo';
+import * as mpNs from 'mercadopago';
+
+// Import compatível com ESM (Vercel) e CommonJS (servidor local)
+const mp: any = (mpNs as any).default ?? mpNs;
+const { MercadoPagoConfig, Preference, Payment } = mp;
+type MercadoPagoConfig = any;
+import { getDb, Timestamp, FieldValue } from '../firebase.js';
+import { HttpError, Req, Res, readJsonBody, assertSameOrigin, getHeader, getQuery, siteUrl } from '../http.js';
+import { requireUser, rateLimit, audit } from '../security.js';
+import { PLANS, PAID_PLANS, PlanId, extendExpiry, toMillis, DAY_MS } from '../../shared/plans.js';
+import { pingIndexNow, profileUrl } from './seo.js';
 
 let cached: { client: MercadoPagoConfig; at: number } | null = null;
 

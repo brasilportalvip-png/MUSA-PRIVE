@@ -1,10 +1,10 @@
 import crypto from 'crypto';
-import { getDb, Timestamp, FieldValue } from '../firebase';
-import { HttpError, Req, Res, getHeader } from '../http';
-import { requireAdmin, hash, normalizePhone, audit } from '../security';
-import { PLANS, TRIAL_DAYS, DAY_MS, DEFAULT_GRACE_HOURS, normalizePlanId, toMillis, slugify } from '../../shared/plans';
-import { matchCity } from '../../shared/cities';
-import { deleteProfileMedia } from './upload';
+import { getDb, Timestamp, FieldValue } from '../firebase.js';
+import { HttpError, Req, Res, getHeader } from '../http.js';
+import { requireAdmin, hash, normalizePhone, audit } from '../security.js';
+import { PLANS, TRIAL_DAYS, DAY_MS, DEFAULT_GRACE_HOURS, normalizePlanId, toMillis, slugify } from '../../shared/plans.js';
+import { matchCity } from '../../shared/cities.js';
+import { deleteProfileMedia } from './upload.js';
 
 function isCronCall(req: Req): boolean {
   const secret = process.env.CRON_SECRET;
