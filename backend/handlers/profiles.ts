@@ -1,13 +1,13 @@
-import { getDb, Timestamp, FieldValue } from '../firebase';
-import { HttpError, Req, Res, getIp, getHeader, readJsonBody, assertSameOrigin, siteUrl } from '../http';
+import { getDb, Timestamp, FieldValue } from '../firebase.js';
+import { HttpError, Req, Res, getIp, getHeader, readJsonBody, assertSameOrigin, siteUrl } from '../http.js';
 import {
   requireUser, rateLimit, hash, normalizePhone, normalizeEmail, assertNotBanned,
   verifyHuman, moderate, clean, stripContacts, audit,
-} from '../security';
-import { PLANS, TRIAL_DAYS, DAY_MS, slugify, toMillis } from '../../shared/plans';
-import { matchCity } from '../../shared/cities';
-import { pingIndexNow, profileUrl } from './seo';
-import { deleteProfileMedia } from './upload';
+} from '../security.js';
+import { PLANS, TRIAL_DAYS, DAY_MS, slugify, toMillis } from '../../shared/plans.js';
+import { matchCity } from '../../shared/cities.js';
+import { pingIndexNow, profileUrl } from './seo.js';
+import { deleteProfileMedia } from './upload.js';
 
 const CATEGORIES = ['acompanhantes', 'trans', 'homens', 'duplas', 'massagem'];
 
@@ -251,7 +251,7 @@ export async function deleteAccount(req: Req, res: Res) {
   // Mantém o registro de teste grátis (hash) para impedir novo teste com a mesma identidade
   await db.collection('users').doc(user.uid).delete();
   await audit(user.uid, 'account.delete', user.uid, { profiles: mine.size });
-  const { getAdmin } = await import('../firebase');
+  const { getAdmin } = await import('../firebase.js');
   await getAdmin().auth().deleteUser(user.uid).catch(() => {});
   return res.status(200).json({ ok: true });
 }

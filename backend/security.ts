@@ -1,7 +1,7 @@
 import crypto from 'crypto';
-import { getAdmin, getDb, FieldValue } from './firebase';
-import { HttpError, Req, getHeader, getIp } from './http';
-export { normalizePhone, normalizeEmail, moderate, clean, stripContacts } from './sanitize';
+import { getAdmin, getDb, FieldValue } from './firebase.js';
+import { HttpError, Req, getHeader, getIp } from './http.js';
+export { normalizePhone, normalizeEmail, moderate, clean, stripContacts } from './sanitize.js';
 
 // ---------------------------------------------------------------------------
 // Hash com sal: dados sensíveis (IP, telefone, aparelho) nunca são gravados em texto puro.

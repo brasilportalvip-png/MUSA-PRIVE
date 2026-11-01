@@ -1,4 +1,7 @@
-import admin from 'firebase-admin';
+import * as adminNs from 'firebase-admin';
+
+// Import compatível com ESM (Vercel) e CommonJS (servidor local)
+const admin: any = (adminNs as any).default ?? adminNs;
 
 let initError: Error | null = null;
 

@@ -1,10 +1,10 @@
-import { getDb, Timestamp, FieldValue, getAdmin } from '../firebase';
-import { HttpError, Req, Res, readJsonBody, assertSameOrigin } from '../http';
-import { requireAdmin, audit, hash, clean } from '../security';
-import { PLANS, isPlanId, DAY_MS, toMillis, extendExpiry } from '../../shared/plans';
-import { deleteProfileMedia } from './upload';
-import { expireNow } from './cron';
-import { pingIndexNow, allPublicUrls } from './seo';
+import { getDb, Timestamp, FieldValue, getAdmin } from '../firebase.js';
+import { HttpError, Req, Res, readJsonBody, assertSameOrigin } from '../http.js';
+import { requireAdmin, audit, hash, clean } from '../security.js';
+import { PLANS, isPlanId, DAY_MS, toMillis, extendExpiry } from '../../shared/plans.js';
+import { deleteProfileMedia } from './upload.js';
+import { expireNow } from './cron.js';
+import { pingIndexNow, allPublicUrls } from './seo.js';
 
 /** Ações administrativas — todas registradas no auditlog. */
 export async function adminAction(req: Req, res: Res) {

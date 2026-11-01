@@ -1,5 +1,5 @@
 /** Funções puras de normalização e moderação (sem dependências externas — testáveis). */
-import { HttpError } from './http';
+import { HttpError } from './http.js';
 
 export function normalizePhone(raw: string): string {
   let d = String(raw || '').replace(/\D/g, '');

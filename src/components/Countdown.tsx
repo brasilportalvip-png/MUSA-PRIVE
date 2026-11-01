@@ -11,6 +11,7 @@ export default function Countdown({ expiresAt, totalDays, compact = false }: { e
   const pct = totalDays ? Math.max(0, Math.min(100, (left / (totalDays * 86400000)) * 100)) : null;
 
   if (compact) {
+    if (!expiresAt) return <span className="font-bold text-sky-300">Aguardando migração</span>;
     return (
       <span className={`tabular-nums font-bold ${expired ? 'text-red-400' : urgent ? 'text-orange-400' : 'text-emerald-400'}`}>
         {expired ? 'Vencido' : `${d.days}d ${String(d.hours).padStart(2, '0')}h ${String(d.minutes).padStart(2, '0')}m`}

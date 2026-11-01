@@ -1,5 +1,5 @@
-import { Req, Res, getHeader, getIp } from '../http';
-import { TIMEZONE } from '../../shared/plans';
+import { Req, Res, getHeader, getIp } from '../http.js';
+import { TIMEZONE } from '../../shared/plans.js';
 
 /** Relógio oficial do site: o navegador sincroniza com este horário (não confia no relógio do aparelho). */
 export async function time(_req: Req, res: Res) {

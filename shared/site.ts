@@ -1,4 +1,4 @@
-import { CITIES } from './cities';
+import { CITIES } from './cities.js';
 
 export const SITE_NAME = 'Musa Privé';
 export const SITE_URL = 'https://www.musaprive.net';
