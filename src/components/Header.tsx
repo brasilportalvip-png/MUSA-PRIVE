@@ -1,102 +1,71 @@
-import { Search, User, Heart, Wallet, LogOut, Home } from 'lucide-react';
+import { User, Heart, LogOut, Crown, LayoutDashboard, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
 import Logo from './Logo';
+import LiveClock from './LiveClock';
 import { SUPPORT_WHATSAPP_LINK } from '../constants';
 
-export default function Header({ 
-  onShowPricing, 
-  onOpenAuth, 
-  onOpenDashboard,
-  onNavigateHome
-}: { 
-  onShowPricing: () => void, 
-  onOpenAuth: () => void, 
-  onOpenDashboard: () => void,
-  onNavigateHome: () => void
-}) {
-  const { user, logout } = useAuth();
+interface Props {
+  onShowPricing: () => void;
+  onOpenAuth: () => void;
+  onOpenDashboard: () => void;
+  onOpenAdmin: () => void;
+  onNavigateHome: () => void;
+  onShowFavorites: () => void;
+  favoritesCount: number;
+}
+
+export default function Header({ onShowPricing, onOpenAuth, onOpenDashboard, onOpenAdmin, onNavigateHome, onShowFavorites, favoritesCount }: Props) {
+  const { user, isAdmin, logout } = useAuth();
 
   return (
-    <header className="h-20 flex items-center justify-between px-8 border-b border-white/5 bg-musa-black/50 backdrop-blur-xl sticky top-0 z-40">
-      <div className="flex items-center gap-12">
-        <button onClick={onNavigateHome} className="hover:opacity-80 transition-opacity">
-          <Logo />
-        </button>
-        
-        <nav className="hidden lg:flex space-x-8">
-          <button onClick={onNavigateHome} className="text-sm font-bold text-white hover:text-musa-pink transition-colors">INÍCIO</button>
-          <button 
-            onClick={onShowPricing}
-            className="text-sm font-bold text-gray-200 hover:text-white transition-colors"
-          >
-            PLANOS
-          </button>
-          <button 
-            onClick={onShowPricing}
-            className="text-sm font-bold text-gray-200 hover:text-white transition-colors"
-          >
-            VIP CLUB
-          </button>
-          <a 
-            href={SUPPORT_WHATSAPP_LINK}
-            target="_blank" 
-            rel="noopener noreferrer" 
-            className="text-sm font-bold text-gray-200 hover:text-white transition-colors"
-          >
-            SUPORTE
-          </a>
-        </nav>
+    <header className="sticky top-0 z-40 border-b border-musa-gold/15 bg-musa-black/70 backdrop-blur-xl">
+      <div className="hidden md:flex items-center justify-between px-6 lg:px-8 h-8 text-[11px] border-b border-white/5 bg-black/40">
+        <LiveClock />
+        <div className="flex items-center gap-5 text-gray-400">
+          <span className="flex items-center gap-1.5"><ShieldCheck size={12} className="text-emerald-400" /> Ambiente seguro e criptografado</span>
+          <span className="text-musa-gold font-bold">Anuncie grátis por 45 dias</span>
+        </div>
       </div>
+      <div className="h-16 md:h-20 flex items-center justify-between px-4 md:px-6 lg:px-8 gap-4">
+        <div className="flex items-center gap-10">
+          <a href="/" onClick={(e) => { e.preventDefault(); onNavigateHome(); }} aria-label="Musa Privé — página inicial" className="hover:opacity-90 transition-opacity">
+            <Logo size="sm" className="md:hidden" />
+            <Logo className="hidden md:inline-flex lg:hidden" />
+          </a>
+          <nav className="hidden lg:flex items-center gap-7" aria-label="Menu principal">
+            <a href="/" onClick={(e) => { e.preventDefault(); onNavigateHome(); }} className="text-[13px] font-bold tracking-widest text-white hover:text-musa-gold transition-colors">INÍCIO</a>
+            <a href="/acompanhantes" className="text-[13px] font-bold tracking-widest text-gray-300 hover:text-musa-gold transition-colors">CIDADES</a>
+            <button onClick={onShowPricing} className="text-[13px] font-bold tracking-widest text-gray-300 hover:text-musa-gold transition-colors">PLANOS</button>
+            <a href="/seguranca" className="text-[13px] font-bold tracking-widest text-gray-300 hover:text-musa-gold transition-colors">SEGURANÇA</a>
+            <a href={SUPPORT_WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" className="text-[13px] font-bold tracking-widest text-gray-300 hover:text-musa-gold transition-colors">SUPORTE</a>
+          </nav>
+        </div>
 
-      <div className="flex items-center space-x-6">
-        {user && (
-          <div className="hidden sm:flex items-center gap-4 px-4 py-2 bg-musa-dark border border-white/10 rounded-full shadow-lg">
-            <Wallet size={16} className="text-musa-gold" />
-            <div className="text-right">
-              <p className="text-[9px] text-gray-400 uppercase font-bold leading-none tracking-wider">Saldo</p>
-              <p className="text-sm font-bold text-musa-yellow">R$ 450,00</p>
-            </div>
-          </div>
-        )}
-
-        <div className="flex items-center gap-2">
-          <button className="p-2 text-gray-300 hover:text-musa-pink transition-colors">
-            <Search size={20} />
-          </button>
-          <button className="p-2 text-musa-pink hover:scale-110 hover:brightness-110 transition-all">
+        <div className="flex items-center gap-2 md:gap-3">
+          <button onClick={onShowFavorites} className="relative p-2 text-musa-pink hover:scale-110 transition-transform" aria-label="Favoritas">
             <Heart size={20} />
+            {favoritesCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-musa-red text-[10px] font-black grid place-items-center">{favoritesCount}</span>
+            )}
           </button>
-          
+          {isAdmin && (
+            <button onClick={onOpenAdmin} className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-full border border-musa-gold/40 text-musa-gold text-xs font-black tracking-widest hover:bg-musa-gold/10">
+              <Crown size={14} /> ADMIN
+            </button>
+          )}
           {user ? (
-            <div className="flex items-center gap-4">
-              <div 
-                onClick={onOpenDashboard}
-                className="cursor-pointer hover:opacity-80 transition-opacity transform scale-75 origin-right"
-                title={user.displayName || 'Minha Conta'}
-              >
-                <Logo />
-              </div>
-              <div className="hidden md:block">
-                <p className="text-[10px] text-gray-400 uppercase font-bold leading-none mb-1 tracking-wider">Bem-vindo</p>
-                <button onClick={onOpenDashboard} className="text-xs font-bold text-white hover:text-musa-gold transition-colors block text-left">
-                  MINHA CONTA
-                </button>
-              </div>
-              <button 
-                onClick={logout}
-                className="p-2 text-gray-400 hover:text-white transition-colors"
-                title="Sair"
-              >
-                <LogOut size={20} />
+            <div className="flex items-center gap-2">
+              <button onClick={onOpenDashboard} className="flex items-center gap-2 px-3 md:px-4 py-2 rounded-full bg-white/5 border border-white/10 hover:border-musa-gold/50 text-xs font-bold tracking-wider transition-colors">
+                <LayoutDashboard size={16} className="text-musa-gold" />
+                <span className="hidden sm:inline">MEU PAINEL</span>
+              </button>
+              <button onClick={logout} className="p-2 text-gray-400 hover:text-white transition-colors" title="Sair" aria-label="Sair">
+                <LogOut size={18} />
               </button>
             </div>
           ) : (
-            <button 
-              onClick={onOpenAuth}
-              className="flex items-center gap-2 bg-musa-pink hover:bg-musa-pink/90 hover:scale-105 active:scale-95 text-white px-6 py-2 rounded-full font-bold transition-all shadow-lg shadow-musa-pink/30"
-            >
-              <User size={18} />
-              <span>Entrar</span>
+            <button onClick={onOpenAuth} className="flex items-center gap-2 gradient-pink hover:brightness-110 active:scale-95 text-white px-5 py-2.5 rounded-full text-sm font-bold transition-all shadow-lg shadow-musa-red/30">
+              <User size={16} /> Entrar
             </button>
           )}
         </div>

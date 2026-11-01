@@ -1,47 +1,31 @@
 import { motion } from 'motion/react';
-import { Sparkles, Flame, Camera, MapPin, Users, Heart } from 'lucide-react';
+import { Users, Crown, Gem, BadgeCheck, Video, Sparkles } from 'lucide-react';
 
-const CATEGORIES = [
-  { id: 'all', icon: Users, name: "Todas", color: "text-gray-400" },
-  { id: 'hot', icon: Flame, name: "Mais Quentes", color: "text-orange-500" },
-  { id: 'vip', icon: Sparkles, name: "Vips", color: "text-amber-400" },
-  { id: 'verified', icon: Camera, name: "Verificadas", color: "text-musa-pink" },
-  
+export const CATEGORIES = [
+  { id: 'all', icon: Users, name: 'Todas', color: 'text-gray-300' },
+  { id: 'elite', icon: Crown, name: 'Elite', color: 'text-musa-gold' },
+  { id: 'vip', icon: Gem, name: 'VIP', color: 'text-musa-pink' },
+  { id: 'verified', icon: BadgeCheck, name: 'Verificadas', color: 'text-emerald-400' },
+  { id: 'videos', icon: Video, name: 'Com vídeo', color: 'text-musa-red' },
+  { id: 'new', icon: Sparkles, name: 'Novidades', color: 'text-orange-400' },
 ];
 
-interface CategoryBarProps {
-  activeCategory: string;
-  onCategoryChange: (id: string) => void;
-}
-
-export default function CategoryBar({ activeCategory, onCategoryChange }: CategoryBarProps) {
+export default function CategoryBar({ activeCategory, onCategoryChange }: { activeCategory: string; onCategoryChange: (id: string) => void }) {
   return (
-    <div className="bg-musa-black/40 backdrop-blur-xl border-y border-white/5 py-6">
-      <div className="max-w-7xl mx-auto px-4">
-        <div className="flex items-center justify-between sm:justify-center gap-4 sm:gap-8 overflow-x-auto pb-4 scrollbar-hide">
-          {CATEGORIES.map((cat) => (
-            <motion.button
-              key={cat.id}
-              whileHover={{ y: -4, scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => onCategoryChange(cat.id)}
-              className={`flex flex-col items-center gap-3 min-w-[110px] group transition-all ${activeCategory === cat.id ? 'opacity-100' : 'opacity-80 hover:opacity-100'}`}
-            >
-              <div className={`w-16 h-16 rounded-2xl bg-musa-zinc border-2 flex items-center justify-center transition-all ${
-                activeCategory === cat.id 
-                  ? 'border-musa-pink shadow-xl shadow-musa-pink/30 scale-110' 
-                  : 'border-white/10 group-hover:border-musa-pink group-hover:shadow-lg group-hover:shadow-musa-pink/10'
-              }`}>
-                <cat.icon size={28} className={`${cat.color} group-hover:scale-110 transition-transform`} />
-              </div>
-              <span className={`text-[11px] uppercase font-bold tracking-[0.15em] transition-colors ${
-                activeCategory === cat.id ? 'text-musa-pink' : 'text-gray-300 group-hover:text-white'
-              }`}>
-                {cat.name}
+    <div className="border-y border-white/5 bg-black/30 backdrop-blur-xl py-5">
+      <div className="max-w-6xl mx-auto px-4 flex items-center justify-start md:justify-center gap-3 md:gap-6 overflow-x-auto scrollbar-hide">
+        {CATEGORIES.map((cat) => {
+          const active = activeCategory === cat.id;
+          return (
+            <motion.button key={cat.id} whileHover={{ y: -3 }} whileTap={{ scale: 0.95 }} onClick={() => onCategoryChange(cat.id)}
+              className="flex flex-col items-center gap-2 min-w-[78px]" aria-pressed={active}>
+              <span className={`w-14 h-14 rounded-2xl grid place-items-center border-2 transition-all ${active ? 'border-musa-gold bg-musa-gold/10 shadow-lg shadow-musa-gold/30' : 'border-white/10 bg-musa-zinc hover:border-musa-gold/50'}`}>
+                <cat.icon size={24} className={cat.color} />
               </span>
+              <span className={`text-[10px] uppercase font-black tracking-[0.15em] ${active ? 'text-musa-gold' : 'text-gray-300'}`}>{cat.name}</span>
             </motion.button>
-          ))}
-        </div>
+          );
+        })}
       </div>
     </div>
   );

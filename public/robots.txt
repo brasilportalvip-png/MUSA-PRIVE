@@ -1,0 +1,22 @@
+# Musa Privé — robots.txt
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /*?painel=
+Disallow: /*?pagamento=
+Disallow: /*?admin=
+
+# Bloqueia robôs de IA e raspadores agressivos (protege as fotos das anunciantes)
+User-agent: GPTBot
+Disallow: /
+User-agent: CCBot
+Disallow: /
+User-agent: Bytespider
+Disallow: /
+User-agent: PetalBot
+Disallow: /
+
+Sitemap: https://www.musaprive.net/sitemap.xml
+Sitemap: https://www.musaprive.net/sitemap-paginas.xml
+Sitemap: https://www.musaprive.net/sitemap-perfis.xml
+Sitemap: https://www.musaprive.net/sitemap.txt

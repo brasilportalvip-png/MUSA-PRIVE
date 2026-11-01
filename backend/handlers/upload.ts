@@ -1,0 +1,66 @@
+import crypto from 'crypto';
+import { HttpError, Req, Res, readJsonBody, assertSameOrigin } from '../http';
+import { requireUser, rateLimit } from '../security';
+
+function cfg() {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  if (!cloudName || !apiKey || !apiSecret) throw new HttpError(503, 'Upload indisponível: configure o Cloudinary no .env.', 'NO_CLOUDINARY');
+  return { cloudName, apiKey, apiSecret };
+}
+
+function sign(params: Record<string, string | number>, secret: string) {
+  const str = Object.keys(params)
+    .sort()
+    .map((k) => `${k}=${params[k]}`)
+    .join('&');
+  return crypto.createHash('sha1').update(str + secret).digest('hex');
+}
+
+/**
+ * Upload direto do navegador para o Cloudinary com assinatura do servidor.
+ * - só usuárias logadas; pasta exclusiva por usuária; formatos restritos
+ * - evita o limite de 4,5 MB do corpo das funções da Vercel
+ */
+export async function signUpload(req: Req, res: Res) {
+  assertSameOrigin(req);
+  const user = await requireUser(req);
+  await rateLimit('upload-sign', user.uid, 60, 3600);
+  const body = await readJsonBody(req, 2000);
+  const type = body.type === 'video' ? 'video' : 'image';
+  const { cloudName, apiKey, apiSecret } = cfg();
+  const timestamp = Math.floor(Date.now() / 1000);
+  const params: Record<string, string | number> = {
+    folder: `musa-prive/u/${user.uid}`,
+    timestamp,
+    allowed_formats: type === 'video' ? 'mp4,mov,webm' : 'jpg,jpeg,png,webp,heic',
+    tags: `musa-prive,uid-${user.uid}`,
+  };
+  const signature = sign(params, apiSecret);
+  return res.status(200).json({
+    url: `https://api.cloudinary.com/v1_1/${cloudName}/${type}/upload`,
+    fields: { ...params, api_key: apiKey, signature },
+    maxBytes: type === 'video' ? 60 * 1024 * 1024 : 10 * 1024 * 1024,
+  });
+}
+
+/** Remove fotos/vídeos do Cloudinary quando o anúncio é excluído. */
+export async function deleteProfileMedia(p: any) {
+  try {
+    const { cloudName, apiKey, apiSecret } = cfg();
+    const urls: string[] = [...(p.images || []), ...(p.videos || [])].filter((u: string) => typeof u === 'string' && u.includes(`res.cloudinary.com/${cloudName}/`));
+    for (const u of urls) {
+      const m = u.match(/\/(image|video)\/upload\/(?:v\d+\/)?(.+?)\.[a-z0-9]+$/i);
+      if (!m) continue;
+      const resourceType = m[1];
+      const publicId = m[2];
+      const timestamp = Math.floor(Date.now() / 1000);
+      const signature = sign({ public_id: publicId, timestamp }, apiSecret);
+      const form = new URLSearchParams({ public_id: publicId, timestamp: String(timestamp), api_key: apiKey, signature });
+      await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/destroy`, { method: 'POST', body: form }).catch(() => {});
+    }
+  } catch {
+    /* Cloudinary não configurado: ignora */
+  }
+}

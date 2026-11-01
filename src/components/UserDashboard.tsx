@@ -1,723 +1,350 @@
-import AdminDashboard from './AdminDashboard';
-import React, { useState, useEffect } from 'react';
-import { 
-  User, Settings, CreditCard, Layout, Plus, Edit2, Trash2, 
-  Eye, MessageSquare, ChevronRight, LogOut, Shield, Zap,
-  AlertCircle, Loader2, ArrowLeft, HelpCircle, Sparkles
+import { useEffect, useState } from 'react';
+import { motion } from 'motion/react';
+import {
+  X, Plus, Edit2, Trash2, Eye, MessageCircle, Crown, Gem, Zap, Sparkles, AlertTriangle, CheckCircle2,
+  Loader2, Mail, Power, ExternalLink, CreditCard, User, ShieldCheck, Clock, LogOut,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { collection, query, where, onSnapshot, doc, updateDoc, serverTimestamp, orderBy, limit } from 'firebase/firestore';
 import { useAuth } from '../lib/AuthContext';
-import { db } from '../lib/firebase';
-import { collection, query, where, onSnapshot, doc, deleteDoc, updateDoc, getDocs, serverTimestamp } from 'firebase/firestore';
-import { SUPPORT_WHATSAPP_LINK } from '../constants';
+import { db, auth, sendEmailVerification, sendPasswordResetEmail, updateProfile } from '../lib/firebase';
+import { api } from '../lib/api';
+import { useServerNow } from '../lib/serverTime';
+import Countdown from './Countdown';
+import { PLANS, PAID_PLANS, PlanId, normalizePlanId, toMillis, DEFAULT_GRACE_HOURS, formatDateTimeBR, SUPPORT_WHATSAPP_LINK, TRIAL_DAYS } from '../constants';
 
-interface UserDashboardProps {
+interface Props {
   onClose: () => void;
-  onNavigateHome: () => void;
   onEditProfile: (profile: any) => void;
-  onShowPricing: () => void;
   onShowCreateAd: () => void;
+  onOpenProfile: (p: any) => void;
 }
 
-export default function UserDashboard({ onClose, onNavigateHome, onEditProfile, onShowPricing, onShowCreateAd }: UserDashboardProps) {
-  const { user, profile, logout } = useAuth();
-const [showAdmin, setShowAdmin] = useState(false);
+const PLAN_ICON: Record<PlanId, any> = { elite_seo: Crown, vip: Gem, turbo: Zap, free: Sparkles };
 
-const isAdmin = profile?.admin === true;
+export default function UserDashboard({ onClose, onEditProfile, onShowCreateAd, onOpenProfile }: Props) {
+  const { user, profile: userDoc, logout } = useAuth();
+  const now = useServerNow();
+  const [tab, setTab] = useState<'anuncio' | 'pagamentos' | 'conta'>('anuncio');
+  const [ads, setAds] = useState<any[]>([]);
+  const [payments, setPayments] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ type: 'ok' | 'err' | 'info'; text: string } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<any>(null);
+  const [name, setName] = useState(user?.displayName || '');
 
+  useEffect(() => {
+    const p = new URLSearchParams(location.search).get('pagamento');
+    if (p === 'sucesso') setNotice({ type: 'ok', text: 'Pagamento recebido! A liberação é automática assim que o Mercado Pago confirmar (normalmente em segundos).' });
+    if (p === 'pendente') setNotice({ type: 'info', text: 'Pagamento pendente. Assim que for aprovado, os dias serão somados automaticamente.' });
+    if (p === 'falhou') setNotice({ type: 'err', text: 'O pagamento não foi concluído. Você pode tentar novamente.' });
+  }, []);
 
-
-  const [activeTab, setActiveTab] = useState<'ads' | 'plans' | 'account'>('ads');
-  const [myProfiles, setMyProfiles] = useState<any[]>([]);
-  const [profileToDelete, setProfileToDelete] = useState<{id: string, name: string} | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const [formData, setFormData] = useState({
-    displayName: user?.displayName || '',
-  });
-
-  
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-
-  const handleUpdateAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
     if (!user) return;
-    
-    try {
-      setLoading(true);
-      const { updateProfile } = await import('../lib/firebase');
-      await updateProfile(user, { displayName: formData.displayName });
-      await updateDoc(doc(db, 'users', user.uid), {
-        displayName: formData.displayName,
-        updatedAt: serverTimestamp()
-      });
-      alert("Informações da conta atualizadas com sucesso!");
-    } catch (error: any) {
-      console.error("Error updating account:", error);
-      alert("Erro ao atualizar conta: " + (error.message || "Erro desconhecido"));
-    } finally {
+    const u1 = onSnapshot(query(collection(db, 'profiles'), where('userId', '==', user.uid)), (s) => {
+      setAds(s.docs.map((d) => ({ id: d.id, ...d.data() })));
       setLoading(false);
+    }, () => setLoading(false));
+    const u2 = onSnapshot(query(collection(db, 'payments'), where('uid', '==', user.uid), orderBy('at', 'desc'), limit(30)), (s) => {
+      setPayments(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+    }, () => {});
+    return () => { u1(); u2(); };
+  }, [user]);
+
+  if (!user) return null;
+
+  const buy = async (planId: PlanId, profileId: string) => {
+    setBusy(`buy-${planId}`);
+    try {
+      const r = await api<{ init_point: string }>('/api/payments/create-preference', { body: { planId, profileId } });
+      window.location.href = r.init_point;
+    } catch (e: any) {
+      setNotice({ type: 'err', text: e.message });
+      setBusy(null);
     }
   };
 
-
-
-
-const handleDeleteProfile = async (profileId: string, profileName: string) => {
-
-  try {
-
-    setLoading(true);
-
-    await deleteDoc(doc(db, 'profiles', profileId));
-
-    setMyProfiles(prev =>
-      prev.filter(p => p.id !== profileId)
-    );
-
-    setProfileToDelete(null);
-
-    alert(`Anúncio "${profileName}" removido com sucesso`);
-
-  } catch (error: any) {
-
-    console.error("Erro ao excluir anúncio:", error);
-
-    alert(
-      "Erro ao excluir anúncio: " +
-      (error.message || "Erro desconhecido")
-    );
-
-  } finally {
-
-    setLoading(false);
-
-  }
-};
-
-
-
-
-
-  const handleAccountDeletion = async () => {
+  const toggleOnline = async (ad: any) => {
+    setBusy(`online-${ad.id}`);
     try {
-      if (!user) return;
-      setLoading(true);
-      
-      // 1. Delete all profiles
-      const profileQuery = query(collection(db, 'profiles'), where('userId', '==', user.uid));
-      const profileSnapshot = await getDocs(profileQuery);
-      
-      for (const pDoc of profileSnapshot.docs) {
-        // Delete the profile itself
-        await deleteDoc(doc(db, 'profiles', pDoc.id));
-      }
+      await updateDoc(doc(db, 'profiles', ad.id), { online: ad.online === false, updatedAt: serverTimestamp() });
+    } catch {
+      setNotice({ type: 'err', text: 'Não foi possível alterar o status agora.' });
+    } finally {
+      setBusy(null);
+    }
+  };
 
-      // 2. Finally delete the user document
-      await deleteDoc(doc(db, 'users', user.uid));
-      
-      alert("Sua conta e todos os dados associados foram removidos permanentemente. Você será deslogado agora.");
+  const removeAd = async (ad: any, reason?: string) => {
+    setBusy(`del-${ad.id}`);
+    try {
+      await api('/api/profiles/delete', { body: { profileId: ad.id, reason } });
+      setNotice({ type: 'ok', text: 'Anúncio excluído definitivamente.' });
+    } catch (e: any) {
+      setNotice({ type: 'err', text: e.message });
+    } finally {
+      setBusy(null);
+      setConfirmDelete(null);
+    }
+  };
+
+  const resendVerification = async () => {
+    if (!auth.currentUser) return;
+    setBusy('verify');
+    try {
+      await sendEmailVerification(auth.currentUser);
+      setNotice({ type: 'ok', text: 'E-mail de confirmação reenviado. Confira também o spam.' });
+    } catch {
+      setNotice({ type: 'err', text: 'Aguarde alguns minutos para reenviar.' });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const saveName = async () => {
+    if (!auth.currentUser) return;
+    setBusy('name');
+    try {
+      await updateProfile(auth.currentUser, { displayName: name.trim().slice(0, 80) });
+      await updateDoc(doc(db, 'users', user.uid), { displayName: name.trim().slice(0, 80), updatedAt: serverTimestamp() });
+      setNotice({ type: 'ok', text: 'Nome atualizado.' });
+    } catch {
+      setNotice({ type: 'err', text: 'Não foi possível salvar.' });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const deleteAccount = async () => {
+    if (!confirm('Excluir sua conta e TODOS os anúncios de forma definitiva? Esta ação não pode ser desfeita.')) return;
+    setBusy('account');
+    try {
+      await api('/api/account/delete', { body: {} });
       await logout();
       onClose();
-    } catch (error: any) {
-      console.error("Error during account cleanup:", error);
-      alert("Ocorreu um erro crítico ao remover seus dados: " + (error.message || "Erro desconhecido"));
-    } finally {
-      setLoading(false);
-      setShowDeleteConfirm(false);
+    } catch (e: any) {
+      setNotice({ type: 'err', text: e.message });
+      setBusy(null);
     }
   };
 
-
-
-
-useEffect(() => {
-  if (!user) return;
-
-  setLoading(true);
-
-  const q = query(
-    collection(db, 'profiles'),
-    where('userId', '==', user.uid)
-  );
-
-  const unsubscribe = onSnapshot(q, (snapshot) => {
-    const profiles = snapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
-    }));
-
-    setMyProfiles(profiles);
-    setLoading(false);
-
-  }, (error) => {
-    console.error("Erro ao carregar anúncios:", error);
-    setLoading(false);
-  });
-
-  return () => unsubscribe();
-
-}, [user]);
-
-
-
-
-
-
-  const hasMaxAds = myProfiles.length >= 3;
-
   return (
-    <div className="fixed inset-0 z-[70] bg-musa-black flex flex-col lg:flex-row overflow-hidden">
-      {/* Sidebar Dashboard */}
-      <aside className="w-full lg:w-[280px] bg-musa-dark border-r border-white/5 p-8 flex flex-col overflow-y-auto">
-        <div className="flex items-center gap-4 mb-12">
-          <div className="w-12 h-12 rounded-full bg-musa-gold/20 flex items-center justify-center text-musa-gold border border-musa-gold/30">
-            {user?.photoURL ? (
-              <img src={user.photoURL} alt="Avatar" className="w-full h-full rounded-full object-cover" />
-            ) : (
-              <User size={24} />
-            )}
-          </div>
+    <div className="fixed inset-0 z-[70] bg-musa-black overflow-y-auto">
+      <div className="max-w-6xl mx-auto px-4 md:px-8 py-6 md:py-10">
+        <div className="flex items-center justify-between gap-4 mb-8">
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-white font-bold leading-tight line-clamp-1">{user?.displayName || 'Usuário'}</h2>
-              
-            </div>
-            <p className="text-[9px] text-gray-500 truncate max-w-[150px]">{user?.email}</p>
-            <div className="flex items-center gap-2">
-              <p className="text-[10px] text-musa-gold uppercase tracking-widest font-bold">
-                {profile?.credits || 0} Créditos
-              </p>
-              <div className="w-1 h-1 rounded-full bg-gray-600" />
-              <p className="text-[10px] text-musa-pink uppercase tracking-widest font-bold">
-                {profile?.credits > 100 ? 'Musa Ouro' : profile?.credits > 0 ? 'Musa Prata' : 'Musa Free'}
-              </p>
-            </div>
+            <p className="text-[10px] uppercase tracking-[0.25em] font-black text-musa-gold">Painel da anunciante</p>
+            <h1 className="text-3xl md:text-4xl font-bold font-serif">Olá, {user.displayName || 'Musa'} ✨</h1>
           </div>
+          <button onClick={onClose} className="flex items-center gap-2 px-4 py-2.5 rounded-full border border-white/10 hover:border-musa-gold text-sm font-bold"><X size={16} /> Fechar</button>
         </div>
 
-        <nav className="flex-1 space-y-2">
-          <DashboardNavItem 
-            icon={Layout} 
-            label="Meus Anúncios" 
-            active={activeTab === 'ads'} 
-            onClick={() => setActiveTab('ads')} 
-          />
-          <DashboardNavItem 
-            icon={CreditCard} 
-            label="Planos & Faturas" 
-            active={activeTab === 'plans'} 
-            onClick={() => setActiveTab('plans')} 
-          />
-          <DashboardNavItem 
-            icon={Settings} 
-            label="Minha Conta" 
-            active={activeTab === 'account'} 
-            onClick={() => setActiveTab('account')} 
-          />
-          
-        </nav>
-
-        <div className="mt-auto pt-8 border-t border-white/5 space-y-4">
-          <button 
-            onClick={onNavigateHome}
-            className="flex items-center gap-3 text-sm text-gray-400 hover:text-white transition-colors w-full px-4 py-2"
-          >
-            <ArrowLeft size={18} />
-            Voltar ao Site
-          </button>
-          <button 
-            onClick={() => window.open(SUPPORT_WHATSAPP_LINK, '_blank')}
-            className="flex items-center gap-3 text-sm text-musa-pink hover:opacity-80 transition-colors w-full px-4 py-2"
-          >
-            <HelpCircle size={18} />
-            Suporte WhatsApp
-          </button>
-
-
-{isAdmin && (
-  <button
-    onClick={() => setShowAdmin(true)}
-    className="w-full bg-musa-gold text-black py-3 rounded-xl font-bold mb-4"
-  >
-    PAINEL ADMIN
-  </button>
-)}
-
-
-
-
-          <button 
-            onClick={() => { logout(); onClose(); }}
-            className="flex items-center gap-3 text-sm text-red-400 hover:text-red-300 transition-colors w-full px-4 py-2"
-          >
-            <LogOut size={18} />
-            Sair da Conta
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Content Dashboard */}
-      <main className="flex-1 overflow-y-auto bg-musa-black p-8 lg:p-12">
-        <div className="max-w-5xl mx-auto">
-          {activeTab === 'ads' && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="relative"
-            >
-              {loading && myProfiles.length > 0 && (
-                <div className="absolute inset-0 z-10 bg-musa-black/40 backdrop-blur-sm rounded-3xl flex items-center justify-center">
-                  <div className="bg-musa-dark p-6 rounded-2xl border border-white/10 shadow-2xl flex flex-col items-center gap-4">
-                    <Loader2 className="animate-spin text-musa-gold" size={32} />
-                    <p className="text-sm font-bold text-white uppercase tracking-widest">Processando...</p>
-                  </div>
-                </div>
-              )}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
-                <div>
-                  <h1 className="text-4xl font-serif italic text-white mb-2">Seus <span className="text-musa-gold">Anúncios</span></h1>
-                  <p className="text-gray-400">Gerencie seus anúncios ativos e acompanhe seu desempenho.</p>
-                </div>
-                <button 
-                  onClick={() => {
-                    if (hasMaxAds) {
-                      alert("Você já possui 3 anúncios ativos. Remova um para criar um novo ou faça um upgrade para destacar o existente.");
-                    } else {
-                      onShowCreateAd();
-                    }
-                  }}
-                  className={`px-8 py-3 rounded-xl font-bold flex items-center gap-2 transition-all shadow-lg ${
-                    hasMaxAds 
-                      ? 'bg-white/5 text-gray-500 cursor-not-allowed border border-white/5' 
-                      : 'gradient-gold text-black hover:scale-105 shadow-musa-gold/20'
-                  }`}
-                >
-                  <Plus size={20} />
-                  {hasMaxAds ? 'LIMITE ATINGIDO' : 'NOVO ANÚNCIO'}
-                </button>
-              </div>
-
-              {loading && myProfiles.length === 0 ? (
-                <div className="flex items-center justify-center py-20">
-                  <Loader2 className="animate-spin text-musa-gold" size={32} />
-                </div>
-              ) : myProfiles.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {myProfiles.map((profile) => (
-                    <div key={profile.id} className="bg-musa-dark border border-white/5 rounded-3xl p-6 group hover:border-musa-gold/30 transition-all duration-300 shadow-xl">
-                      <div className="flex gap-6">
-                        <div className="w-24 h-32 rounded-2xl overflow-hidden relative flex-shrink-0 bg-musa-zinc">
-                          <img 
-                            src={profile.image} 
-                            alt={profile.name} 
-                            className="w-full h-full object-cover"
-                            referrerPolicy="no-referrer"
-                          />
-                          {!profile.online && (
-                            <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                              <span className="text-[8px] font-bold uppercase text-white px-2 py-1 bg-red-500/80 rounded">Offline</span>
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex-1 flex flex-col py-1">
-                          <div className="flex justify-between items-start mb-2">
-                            <div>
-                              <h3 className="text-xl font-bold text-white group-hover:text-musa-gold transition-colors">{profile.name}, {profile.age}</h3>
-                              <p className="text-xs text-gray-400">{profile.location}</p>
-                            </div>
-                            <div className="flex gap-1">
-                              <button 
-                                onClick={(e) => { e.stopPropagation(); handleToggleOnline(profile.id, profile.online); }}
-                                className={`p-2 rounded-lg transition-colors ${profile.online ? 'text-emerald-500 hover:bg-emerald-500/10' : 'text-gray-500 hover:bg-gray-500/10'}`}
-                                title={profile.online ? "Ficar Offline" : "Ficar Online"}
-                              >
-                                <Zap size={18} fill={profile.online ? "currentColor" : "none"} />
-                              </button>
-                              <button 
-                                onClick={(e) => { e.stopPropagation(); onEditProfile(profile); }}
-                                className="p-2 text-gray-500 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
-                                title="Editar"
-                              >
-                                <Edit2 size={18} />
-                              </button>
-                              <button 
-                                onClick={(e) => { e.stopPropagation(); setProfileToDelete({ id: profile.id, name: profile.name }); }}
-                                className="p-2 text-gray-500 hover:text-red-400 hover:bg-red-400/5 rounded-lg transition-colors bg-red-400/5"
-                                title="Excluir"
-                              >
-                                <Trash2 size={18} />
-                              </button>
-                            </div>
-                          </div>
-                          
-                          <div className="flex items-center gap-4 mt-auto">
-                            <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                              <Eye size={14} className="text-musa-pink" />
-                              <span className="font-bold">1.2k</span>
-                            </div>
-                            <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                              <MessageSquare size={14} className="text-green-500" />
-                              <span className="font-bold">48</span>
-                            </div>
-                            <div className="ml-auto">
-                                <span className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded-full ${profile.planType !== 'PLANO FREE' ? 'bg-musa-gold/10 text-musa-gold border border-musa-gold/20' : 'bg-white/5 text-gray-500 border border-white/5'}`}>
-                                  {profile.planType || 'GRÁTIS'}
-                                </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="bg-musa-dark border border-white/5 border-dashed rounded-3xl p-20 text-center">
-                  <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-6">
-                    <Layout size={32} className="text-gray-600" />
-                  </div>
-                  <h3 className="text-xl font-bold text-white mb-2">Nenhum anúncio ativo</h3>
-                  <p className="text-gray-500 mb-8 max-w-sm mx-auto">Você ainda não possui anúncios cadastrados. Comece agora e tenha visibilidade exclusiva.</p>
-                  <button 
-                    onClick={onShowCreateAd}
-                    className="text-musa-gold font-bold uppercase text-xs tracking-widest border-b border-musa-gold pb-1 hover:opacity-80 transition-all"
-                  >
-                    Criar meu primeiro anúncio
-                  </button>
-                </div>
-              )}
-            </motion.div>
-          )}
-
-          {activeTab === 'plans' && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-            >
-              <h1 className="text-4xl font-serif italic text-white mb-8">Gestão de <span className="text-musa-gold">Créditos</span></h1>
-              
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                {/* Current Credits */}
-                <div className="md:col-span-2 bg-gradient-to-br from-musa-dark to-black border border-musa-gold/30 rounded-3xl p-8 relative overflow-hidden shadow-2xl">
-                  <div className="absolute top-0 right-0 w-64 h-64 bg-musa-gold/5 blur-[100px] -mr-32 -mt-32 rounded-full" />
-                  
-                  <div className="flex items-center gap-3 mb-8">
-                    <div className="w-10 h-10 bg-musa-gold/20 rounded-full flex items-center justify-center text-musa-gold">
-                      <Sparkles size={20} />
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-musa-gold uppercase font-bold tracking-widest leading-none">Saldo Disponível</p>
-                      <h3 className="text-4xl font-black text-white">{profile?.credits || 0} <span className="text-sm font-normal text-gray-500 uppercase">Créditos</span></h3>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 mb-8">
-                    <div>
-                      <p className="text-[10px] text-gray-500 uppercase font-bold tracking-widest mb-1">Status da Conta</p>
-                      <span className={`text-sm font-bold flex items-center gap-1 ${profile?.credits > 0 ? 'text-emerald-500' : 'text-gray-500'}`}>
-                        <div className={`w-1.5 h-1.5 rounded-full ${profile?.credits > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-gray-500'}`} />
-                        {profile?.credits > 0 ? 'INVESTIDORA' : 'FREE'}
-                      </span>
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-gray-500 uppercase font-bold tracking-widest mb-1">Plano Base</p>
-                      <span className="text-sm font-bold text-white">
-                        {profile?.credits > 100 ? 'OURO' : profile?.credits > 0 ? 'PRATA' : 'BÁSICO'}
-                      </span>
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-gray-500 uppercase font-bold tracking-widest mb-1">Poder de Destaque</p>
-                      <span className="text-sm font-bold text-white">MAXIMIZADO</span>
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-gray-500 uppercase font-bold tracking-widest mb-1">Segurança HG</p>
-                      <span className="text-sm font-bold text-white flex items-center gap-1">
-                        <Shield size={14} className="text-musa-gold" />
-                        ATIVA
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-4">
-                    <button 
-                      onClick={() => { onClose(); onShowPricing(); }}
-                      className="flex-1 gradient-gold text-black py-4 rounded-xl font-black uppercase tracking-[0.1em] text-xs flex items-center justify-center gap-2 hover:scale-[1.02] transition-all shadow-lg shadow-musa-gold/20"
-                    >
-                      ADQUIRIR MAIS CRÉDITOS
-                    </button>
-                    <button 
-                      onClick={() => window.open(SUPPORT_WHATSAPP_LINK, '_blank')}
-                      className="flex-1 bg-white/5 border border-white/10 hover:bg-white/10 text-white py-4 rounded-xl font-bold transition-all text-xs uppercase tracking-widest"
-                    >
-                      SUPORTE FINANCEIRO
-                    </button>
-                  </div>
-                </div>
-
-                {/* Benefits */}
-                <div className="bg-musa-dark border border-white/5 rounded-3xl p-8 shadow-xl">
-                  <h4 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
-                    <Zap size={18} className="text-musa-gold" />
-                    Benefícios Ativos
-                  </h4>
-                  <ul className="space-y-4">
-                    <BenefitItem text="Destaque Prata na Galeria" active />
-                    <BenefitItem text="Acesso a Vídeos Shorts" active />
-                    <BenefitItem text="Contatos Ilimitados" active />
-                    <BenefitItem text="Suporte Prioritário" active />
-                    <BenefitItem text="Perfil Personalizado" active />
-                    <BenefitItem text="Selo VIP Gold de Verificação" />
-                  </ul>
-                </div>
-              </div>
-
-              {/* Billing History */}
-              <div className="mt-12">
-                <h3 className="text-xl font-bold text-white mb-6">Histórico de Faturamento</h3>
-                <div className="bg-musa-dark border border-white/5 rounded-3xl overflow-hidden shadow-xl">
-                  <table className="w-full text-left">
-                    <thead>
-                      <tr className="border-b border-white/5 bg-white/2">
-                        <th className="px-8 py-4 text-[10px] uppercase font-bold tracking-widest text-gray-500">Fatura</th>
-                        <th className="px-8 py-4 text-[10px] uppercase font-bold tracking-widest text-gray-500">Data</th>
-                        <th className="px-8 py-4 text-[10px] uppercase font-bold tracking-widest text-gray-500">Valor</th>
-                        <th className="px-8 py-4 text-[10px] uppercase font-bold tracking-widest text-gray-500">Status</th>
-                        <th className="px-8 py-4 text-[10px] uppercase font-bold tracking-widest text-gray-500"></th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/5">
-                      {profile?.paymentHistory && profile.paymentHistory.length > 0 ? (
-                        profile.paymentHistory.slice().reverse().map((pay: any, idx: number) => (
-                          <BillingRow 
-                            key={idx}
-                            id={`#${pay.paymentId?.toString().slice(-6) || 'PAY'}`} 
-                            date={new Date(pay.date).toLocaleDateString('pt-BR')} 
-                            amount={`R$ ${pay.amount?.toFixed(2) || '0,00'}`} 
-                            status="PAGO" 
-                          />
-                        ))
-                      ) : (
-                        <tr>
-                          <td colSpan={5} className="px-8 py-10 text-center text-gray-500 text-xs italic">
-                            Nenhum pagamento registrado ainda.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </motion.div>
-          )}
-
-          {activeTab === 'account' && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-            >
-              <h1 className="text-4xl font-serif italic text-white mb-8">Minha <span className="text-musa-gold">Conta</span></h1>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                {/* Profile Edit */}
-                <div className="bg-musa-dark border border-white/5 rounded-3xl p-8 shadow-xl">
-                  <h3 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
-                    <User size={18} className="text-musa-gold" />
-                    Informações Pessoais
-                  </h3>
-                  <form onSubmit={handleUpdateAccount} className="space-y-6">
-                    <div>
-                      <label className="block text-[10px] text-gray-500 uppercase font-bold tracking-widest mb-2">Nome de Exibição</label>
-                      <input 
-                        type="text" 
-                        value={formData.displayName}
-                        onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
-                        className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-musa-gold/50 transition-colors"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-gray-500 uppercase font-bold tracking-widest mb-2">Email</label>
-                      <input 
-                        type="email" 
-                        defaultValue={user?.email || ''}
-                        disabled
-                        className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-gray-500 cursor-not-allowed"
-                      />
-                    </div>
-                    <button 
-                      type="submit" 
-                      disabled={loading}
-                      className="gradient-gold text-black px-8 py-3 rounded-xl font-bold hover:scale-105 active:scale-95 transition-all w-full disabled:opacity-50"
-                    >
-                      {loading ? 'SALVANDO...' : 'SALVAR ALTERAÇÕES'}
-                    </button>
-                  </form>
-                </div>
-
-                {/* Security */}
-                <div className="space-y-8">
-                  <div className="bg-musa-dark border border-white/5 rounded-3xl p-8 shadow-xl">
-                    <h3 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
-                      <Shield size={18} className="text-musa-gold" />
-                      Segurança
-                    </h3>
-                    <div className="space-y-6">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-sm font-bold text-white">Senha do Portal</p>
-                          <p className="text-xs text-gray-500">Última alteração há 2 meses</p>
-                        </div>
-                        <button 
-                          onClick={() => alert("Um link para redefinição de senha foi enviado ao seu e-mail.")}
-                          className="text-musa-gold text-xs font-bold uppercase tracking-widest border border-musa-gold/20 px-4 py-2 rounded-lg hover:bg-musa-gold/5"
-                        >
-                          Alterar
-                        </button>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-sm font-bold text-white">Autenticação 2FA</p>
-                          <p className="text-xs text-red-500">Desativado - Recomendado ativar</p>
-                        </div>
-                        <div 
-                          onClick={() => alert("Funcionalidade em desenvolvimento.")}
-                          className="w-12 h-6 bg-white/10 rounded-full relative cursor-pointer"
-                        >
-                          <div className="absolute left-1 top-1 w-4 h-4 bg-musa-zinc rounded-full" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="bg-red-500/5 border border-red-500/10 rounded-3xl p-8">
-                    <h3 className="text-lg font-bold text-red-400 mb-4 flex items-center gap-2">
-                      <AlertCircle size={18} />
-                      Zona de Perigo
-                    </h3>
-                    <p className="text-xs text-gray-500 mb-6 font-sans">
-                      Ao excluir sua conta, todos os seus anúncios, fotos e vídeos serão permanentemente removidos. Esta ação não pode ser desfeita.
-                    </p>
-                    
-                    {!showDeleteConfirm ? (
-                      <button 
-                        onClick={() => setShowDeleteConfirm(true)}
-                        className="text-red-500 text-xs font-bold uppercase tracking-widest border border-red-500/20 px-6 py-3 rounded-xl hover:bg-red-500/10 transition-all w-full"
-                      >
-                        SOLICITAR EXCLUSÃO DE CONTA
-                      </button>
-                    ) : (
-                      <div className="space-y-4">
-                        <div className="p-4 bg-red-500/20 border border-red-500/40 rounded-xl text-center">
-                           <p className="text-white text-xs font-bold mb-2">VOCÊ TEM CERTEZA?</p>
-                           <p className="text-red-200 text-[10px]">Essa ação é irreversível.</p>
-                        </div>
-                        <div className="flex gap-4">
-                          <button 
-                            onClick={() => setShowDeleteConfirm(false)}
-                            className="flex-1 bg-white/10 text-white text-[10px] font-bold py-3 rounded-xl"
-                          >
-                            CANCELAR
-                          </button>
-                          <button 
-                            onClick={handleAccountDeletion}
-                            disabled={loading}
-                            className="flex-1 bg-red-600 text-white text-[10px] font-bold py-3 rounded-xl shadow-lg shadow-red-500/40"
-                          >
-                            {loading ? 'EXCLUINDO...' : 'SIM, EXCLUIR TUDO'}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
-
-          
-                      </div>
-      </main>
-
-      {/* Confirmation Modal */}
-      <AnimatePresence>
-        {profileToDelete && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              className="bg-musa-dark border border-white/10 rounded-[2rem] p-8 max-w-sm w-full text-center shadow-2xl"
-            >
-              <div className="w-16 h-16 bg-red-500/20 text-red-500 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Trash2 size={32} />
-              </div>
-              <h3 className="text-xl font-bold text-white mb-2">Excluir Anúncio?</h3>
-              <p className="text-sm text-gray-400 mb-8 font-sans">
-                Deseja realmente excluir o anúncio de <strong>{profileToDelete.name}</strong>? Esta ação é irreversível e removerá todos os vídeos associados.
-              </p>
-              <div className="flex gap-4">
-                <button 
-                  onClick={() => setProfileToDelete(null)}
-                  className="flex-1 bg-white/5 hover:bg-white/10 text-white font-bold py-3 rounded-xl transition-colors font-sans text-xs uppercase tracking-widest"
-                >
-                  Cancelar
-                </button>
-                <button 
-                  onClick={() => handleDeleteProfile(profileToDelete.id, profileToDelete.name)}
-                  className="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold py-3 rounded-xl transition-all shadow-lg shadow-red-500/20 font-sans text-xs uppercase tracking-widest"
-                >
-                  Confirmar
-                </button>
-              </div>
-            </motion.div>
+        {!user.emailVerified && (
+          <div className="mb-6 p-4 rounded-2xl border border-orange-500/30 bg-orange-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-sm text-orange-200 flex items-center gap-2"><Mail size={16} /> Confirme seu e-mail para publicar e renovar anúncios.</p>
+            <button onClick={resendVerification} disabled={busy === 'verify'} className="text-xs font-black uppercase tracking-widest px-4 py-2 rounded-full bg-orange-500 text-black">Reenviar e-mail</button>
           </div>
         )}
-      </AnimatePresence>
-{showAdmin && <AdminDashboard />}
+        {notice && (
+          <div className={`mb-6 p-4 rounded-2xl border text-sm flex items-start gap-2 ${notice.type === 'ok' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : notice.type === 'err' ? 'border-red-500/30 bg-red-500/10 text-red-200' : 'border-sky-500/30 bg-sky-500/10 text-sky-200'}`}>
+            {notice.type === 'ok' ? <CheckCircle2 size={17} /> : <AlertTriangle size={17} />} <span className="flex-1">{notice.text}</span>
+            <button onClick={() => setNotice(null)} aria-label="Fechar aviso"><X size={15} /></button>
+          </div>
+        )}
+
+        <div className="flex gap-2 mb-8 overflow-x-auto scrollbar-hide">
+          {([['anuncio', 'Meu anúncio', Sparkles], ['pagamentos', 'Pagamentos', CreditCard], ['conta', 'Minha conta', User]] as const).map(([id, label, Icon]) => (
+            <button key={id} onClick={() => setTab(id)} className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold whitespace-nowrap transition-colors ${tab === id ? 'bg-musa-gold text-black' : 'bg-white/5 text-gray-300 hover:bg-white/10'}`}>
+              <Icon size={15} /> {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'anuncio' && (
+          loading ? <div className="py-24 grid place-items-center"><Loader2 className="animate-spin text-musa-gold" size={32} /></div> :
+          ads.length === 0 ? (
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="glass rounded-[2rem] p-10 text-center frame-gold">
+              <Sparkles className="mx-auto text-musa-gold mb-4" size={40} />
+              <h2 className="text-2xl font-bold mb-2">Crie seu anúncio e ganhe {TRIAL_DAYS} dias grátis</h2>
+              <p className="text-gray-400 mb-6 max-w-lg mx-auto text-sm">O teste grátis vale uma única vez por pessoa. Depois, escolha um plano para continuar no ar — os dias são somados ao seu prazo.</p>
+              <button onClick={onShowCreateAd} className="inline-flex items-center gap-2 px-8 py-4 rounded-full gradient-pink font-black uppercase tracking-widest text-sm"><Plus size={18} /> Criar anúncio</button>
+            </motion.div>
+          ) : (
+            <div className="space-y-8">
+              {ads.map((ad) => {
+                const planId = normalizePlanId(ad.planId || ad.planType);
+                const Icon = PLAN_ICON[planId];
+                const exp = toMillis(ad.expiresAt);
+                const expiredAt = toMillis(ad.expiredAt) ?? exp;
+                const status: string = ad.status || 'active';
+                const isExpired = status === 'expired' || (exp != null && exp <= now && status === 'active');
+                const deleteAt = isExpired && expiredAt ? expiredAt + DEFAULT_GRACE_HOURS * 3600000 : null;
+                const totalDays = planId === 'free' ? TRIAL_DAYS : PLANS[planId].days;
+                return (
+                  <motion.div key={ad.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="grid lg:grid-cols-[320px_1fr] gap-6">
+                    <div className="glass rounded-[2rem] overflow-hidden">
+                      <div className="relative aspect-[4/5]">
+                        <img src={ad.image || ad.images?.[0]} alt={ad.name} className="w-full h-full object-cover" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent" />
+                        <div className="absolute bottom-4 left-4 right-4">
+                          <p className="text-2xl font-bold">{ad.name}, {ad.age}</p>
+                          <p className="text-xs text-gray-300">{ad.city || ad.location}</p>
+                        </div>
+                        <StatusBadge status={isExpired ? 'expired' : status} />
+                      </div>
+                      <div className="p-4 grid grid-cols-2 gap-2">
+                        <button onClick={() => onEditProfile(ad)} className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold"><Edit2 size={14} /> Editar</button>
+                        <button onClick={() => onOpenProfile(ad)} className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold"><ExternalLink size={14} /> Ver público</button>
+                        <button onClick={() => toggleOnline(ad)} disabled={busy === `online-${ad.id}`} className={`col-span-2 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold ${ad.online === false ? 'bg-white/5 text-gray-400' : 'bg-emerald-500/15 text-emerald-300'}`}>
+                          <Power size={14} /> {ad.online === false ? 'Offline — clique para ficar online' : 'Online agora — clique para pausar'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-6">
+                      <div className="glass rounded-[2rem] p-6 md:p-8">
+                        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+                          <div className="flex items-center gap-3">
+                            <span className={`w-12 h-12 rounded-2xl grid place-items-center ${planId === 'elite_seo' ? 'bg-gold text-black' : 'bg-white/5'}`}><Icon size={22} className={planId === 'elite_seo' ? '' : 'text-musa-gold'} /></span>
+                            <div>
+                              <p className="text-[10px] uppercase tracking-widest font-black text-gray-500">Plano atual</p>
+                              <p className="text-xl font-black">{PLANS[planId].name}{ad.trial ? ' • teste grátis' : ''}</p>
+                            </div>
+                          </div>
+                          <div className="flex gap-4 text-sm">
+                            <span className="flex items-center gap-1.5 text-gray-300"><Eye size={15} className="text-musa-gold" /> {ad.stats?.views || 0} visitas</span>
+                            <span className="flex items-center gap-1.5 text-gray-300"><MessageCircle size={15} className="text-emerald-400" /> {ad.stats?.contacts || 0} contatos</span>
+                          </div>
+                        </div>
+                        <p className="text-[10px] uppercase tracking-widest font-black text-gray-500 mb-3 flex items-center gap-1.5"><Clock size={12} /> Tempo restante no ar</p>
+                        <Countdown expiresAt={exp} totalDays={totalDays} />
+
+                        {status === 'pending_payment' && (
+                          <Alert tone="orange">O teste grátis já foi usado por esta pessoa ou aparelho. Escolha um plano abaixo para publicar seu anúncio.</Alert>
+                        )}
+                        {status === 'suspended' && <Alert tone="red">Anúncio suspenso pela moderação{ad.suspendedReason ? ` (${ad.suspendedReason})` : ''}. Fale com o suporte.</Alert>}
+                        {isExpired && (
+                          <Alert tone="red">
+                            Seu prazo terminou e o anúncio está fora do ar. Contrate um plano para voltar ao topo
+                            {deleteAt ? <> — caso contrário, ele será <strong>excluído em {formatDateTimeBR(deleteAt)}</strong></> : null}.
+                          </Alert>
+                        )}
+                        {!isExpired && status === 'active' && exp && exp - now < 3 * 86400000 && (
+                          <Alert tone="orange">Faltam menos de 3 dias! Renove agora para não perder sua posição — os dias são somados ao prazo atual.</Alert>
+                        )}
+                      </div>
+
+                      {status !== 'suspended' && (
+                        <div className="glass rounded-[2rem] p-6 md:p-8">
+                          <h3 className="text-lg font-bold mb-1">{isExpired || status === 'pending_payment' ? 'Escolha um plano para continuar' : 'Turbine seu anúncio'}</h3>
+                          <p className="text-xs text-gray-400 mb-5">Pagamento via Pix ou cartão (Mercado Pago). Os dias entram automaticamente após a aprovação.</p>
+                          <div className="grid sm:grid-cols-3 gap-3">
+                            {PAID_PLANS.map((pid) => {
+                              const P = PLANS[pid];
+                              const I = PLAN_ICON[pid];
+                              return (
+                                <button key={pid} onClick={() => buy(pid, ad.id)} disabled={!!busy}
+                                  className={`text-left p-5 rounded-2xl border transition-all hover:-translate-y-1 disabled:opacity-60 ${pid === 'elite_seo' ? 'border-musa-gold/60 bg-musa-gold/5' : 'border-white/10 bg-white/5 hover:border-white/30'}`}>
+                                  <I size={20} className="text-musa-gold mb-2" />
+                                  <p className="font-black">{P.short}</p>
+                                  <p className="text-2xl font-black mt-1">R$ {P.price}<span className="text-xs text-gray-400 font-medium"> / +{P.days} dias</span></p>
+                                  <p className="text-[11px] text-musa-gold font-bold mt-2 flex items-center gap-1">{busy === `buy-${pid}` ? <Loader2 size={12} className="animate-spin" /> : null} Contratar</p>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {(isExpired || status === 'pending_payment') && (
+                            <button onClick={() => setConfirmDelete(ad)} className="mt-5 text-xs text-gray-400 hover:text-red-400 underline">Não quero contratar — excluir meu perfil agora</button>
+                          )}
+                        </div>
+                      )}
+
+                      <button onClick={() => setConfirmDelete(ad)} className="flex items-center gap-2 text-xs text-gray-500 hover:text-red-400"><Trash2 size={14} /> Excluir anúncio</button>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          )
+        )}
+
+        {tab === 'pagamentos' && (
+          <div className="glass rounded-[2rem] p-6 md:p-8">
+            <h2 className="text-xl font-bold mb-5">Histórico de pagamentos</h2>
+            {payments.length === 0 ? <p className="text-sm text-gray-400">Nenhum pagamento ainda.</p> : (
+              <div className="divide-y divide-white/5">
+                {payments.map((p) => (
+                  <div key={p.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span className="font-bold">{PLANS[normalizePlanId(p.planId)].name}</span>
+                    <span className="text-gray-400">{toMillis(p.at) ? formatDateTimeBR(toMillis(p.at)!) : '—'}</span>
+                    <span>R$ {Number(p.amount || 0).toFixed(2).replace('.', ',')}</span>
+                    <span className={`text-xs font-black uppercase ${p.applied && !p.reversed ? 'text-emerald-400' : 'text-gray-400'}`}>{p.reversed ? 'estornado' : p.applied ? `+${p.daysAdded} dias` : p.status}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === 'conta' && (
+          <div className="grid md:grid-cols-2 gap-6">
+            <div className="glass rounded-[2rem] p-6 md:p-8 space-y-4">
+              <h2 className="text-xl font-bold">Dados da conta</h2>
+              <label className="block space-y-1">
+                <span className="text-[10px] uppercase font-black tracking-widest text-gray-500">Nome</span>
+                <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm" />
+              </label>
+              <p className="text-sm text-gray-400">E-mail: <strong className="text-white">{user.email}</strong> {user.emailVerified ? <span className="text-emerald-400">(confirmado)</span> : <span className="text-orange-400">(não confirmado)</span>}</p>
+              {userDoc?.trialUsedAt !== undefined && <p className="text-xs text-gray-500">Teste grátis: {userDoc?.trialUsedAt ? 'já utilizado' : 'não utilizado'}</p>}
+              <div className="flex flex-wrap gap-3">
+                <button onClick={saveName} disabled={busy === 'name'} className="px-5 py-2.5 rounded-full bg-musa-gold text-black text-xs font-black uppercase tracking-widest">Salvar</button>
+                <button onClick={() => user.email && sendPasswordResetEmail(auth, user.email).then(() => setNotice({ type: 'ok', text: 'Link para trocar a senha enviado ao seu e-mail.' }))} className="px-5 py-2.5 rounded-full border border-white/15 text-xs font-bold">Trocar senha</button>
+                <button onClick={logout} className="px-5 py-2.5 rounded-full border border-white/15 text-xs font-bold flex items-center gap-1.5"><LogOut size={13} /> Sair</button>
+              </div>
+            </div>
+            <div className="glass rounded-[2rem] p-6 md:p-8 space-y-4">
+              <h2 className="text-xl font-bold flex items-center gap-2"><ShieldCheck className="text-musa-gold" /> Privacidade (LGPD)</h2>
+              <p className="text-sm text-gray-400">Você pode excluir sua conta a qualquer momento. Todos os anúncios, fotos e vídeos serão apagados definitivamente.</p>
+              <a href={SUPPORT_WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" className="block text-sm text-musa-gold underline">Falar com o suporte</a>
+              <button onClick={deleteAccount} disabled={busy === 'account'} className="px-5 py-2.5 rounded-full bg-red-600/20 border border-red-500/40 text-red-300 text-xs font-black uppercase tracking-widest">Excluir minha conta</button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {confirmDelete && (
+        <div className="fixed inset-0 z-[80] grid place-items-center p-4 bg-black/80" onClick={() => setConfirmDelete(null)}>
+          <div className="glass rounded-[2rem] p-8 max-w-sm text-center" onClick={(e) => e.stopPropagation()}>
+            <Trash2 className="mx-auto text-red-400 mb-3" size={32} />
+            <h3 className="text-xl font-bold mb-2">Excluir "{confirmDelete.name}"?</h3>
+            <p className="text-sm text-gray-400 mb-6">O anúncio, as fotos e os vídeos serão apagados definitivamente.</p>
+            <div className="flex gap-3 justify-center">
+              <button onClick={() => setConfirmDelete(null)} className="px-5 py-2.5 rounded-full border border-white/15 text-sm font-bold">Cancelar</button>
+              <button onClick={() => removeAd(confirmDelete, 'refused_plan')} disabled={!!busy} className="px-5 py-2.5 rounded-full bg-red-600 text-sm font-black">{busy?.startsWith('del') ? 'Excluindo...' : 'Excluir'}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function DashboardNavItem({ icon: Icon, label, active, onClick }: { icon: any, label: string, active?: boolean, onClick: () => void }) {
-  return (
-    <button 
-      onClick={onClick}
-      className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all duration-300 font-bold text-sm ${
-        active 
-          ? 'bg-musa-gold text-black shadow-lg shadow-musa-gold/20' 
-          : 'text-gray-400 hover:text-white hover:bg-white/5'
-      }`}
-    >
-      <Icon size={20} />
-      {label}
-    </button>
-  );
+function StatusBadge({ status }: { status: string }) {
+  const map: Record<string, [string, string]> = {
+    active: ['No ar', 'bg-emerald-500 text-black'],
+    expired: ['Vencido', 'bg-red-600 text-white'],
+    pending_payment: ['Aguardando plano', 'bg-orange-500 text-black'],
+    suspended: ['Suspenso', 'bg-gray-600 text-white'],
+  };
+  const [label, cls] = map[status] || map.active;
+  return <span className={`absolute top-4 left-4 text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full ${cls}`}>{label}</span>;
 }
 
-function BenefitItem({ text, active }: { text: string, active?: boolean }) {
+function Alert({ tone, children }: { tone: 'red' | 'orange'; children: React.ReactNode }) {
   return (
-    <li className={`flex items-center gap-3 text-xs ${active ? 'text-white' : 'text-gray-600'}`}>
-      <div className={`w-1.5 h-1.5 rounded-full ${active ? 'bg-musa-gold' : 'bg-gray-800'}`} />
-      {text}
-    </li>
-  );
-}
-
-function BillingRow({ id, date, amount, status }: { id: string, date: string, amount: string, status: string }) {
-  return (
-    <tr>
-      <td className="px-8 py-5 text-sm font-bold text-white">{id}</td>
-      <td className="px-8 py-5 text-sm text-gray-400">{date}</td>
-      <td className="px-8 py-5 text-sm font-bold text-white">{amount}</td>
-      <td className="px-8 py-5">
-        <span className="text-[10px] font-bold uppercase px-2 py-1 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 rounded">
-          {status}
-        </span>
-      </td>
-      <td className="px-8 py-5 text-right">
-        <button className="text-gray-500 hover:text-white">
-          <ChevronRight size={18} />
-        </button>
-      </td>
-    </tr>
+    <div className={`mt-5 p-4 rounded-2xl text-sm flex gap-2 ${tone === 'red' ? 'bg-red-500/10 border border-red-500/30 text-red-200' : 'bg-orange-500/10 border border-orange-500/30 text-orange-200'}`}>
+      <AlertTriangle size={17} className="shrink-0 mt-0.5" /> <span>{children}</span>
+    </div>
   );
 }
