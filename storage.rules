@@ -1,13 +1,11 @@
 rules_version = '2';
+// As mídias novas vão para o Cloudinary (upload assinado pelo servidor).
+// O Firebase Storage fica somente leitura para arquivos legados.
 service firebase.storage {
   match /b/{bucket}/o {
-    match /profiles/{userId}/{path}/{allPaths=**} {
+    match /{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == userId;
-    }
-    match /blog_posts/{allPaths=**} {
-      allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if false;
     }
   }
 }

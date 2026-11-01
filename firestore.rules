@@ -1,72 +1,74 @@
 rules_version = '2';
+
+// =============================================================================
+// Musa Privé — regras de segurança do Firestore (v2)
+// Princípio: o navegador só LÊ dados públicos. Tudo que envolve dinheiro, prazo,
+// plano, créditos, verificação ou permissões é gravado SOMENTE pelo servidor
+// (Firebase Admin SDK nas rotas /api), que ignora estas regras.
+// =============================================================================
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 0. Global Safety Net
+
+    // Rede de segurança: tudo negado por padrão
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // 3. Path Variable Hardening
-    function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function isAdmin() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.admin == true;
+    }
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
 
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function incoming() {
-      return request.resource.data;
-    }
-
-    function existing() {
-      return resource.data;
-    }
-
-    // 2. Validation Blueprints
-    function isValidProfile(data) {
-      return (data.name is string && data.name.size() > 0 && data.name.size() <= 150) &&
-             ((data.age is int || data.age is number) && data.age >= 18 && data.age <= 100) &&
-             (data.location is string && data.location.size() <= 300) &&
-             (!data.keys().hasAny(['price']) || (data.price is string && data.price.size() <= 100)) &&
-             (!data.keys().hasAny(['phone']) || (data.phone is string && data.phone.size() <= 25)) &&
-             (!data.keys().hasAny(['userId']) || data.userId == request.auth.uid);
-    }
-
-    // Profiles Collection
+    // ---------------------------------------------------------------- Anúncios
     match /profiles/{profileId} {
-      allow read: if true;
-      
-      allow create: if isSignedIn() && isValidId(profileId) &&
-                      incoming().keys().hasAll(['name', 'age', 'location', 'userId', 'createdAt']) &&
-                      isValidProfile(incoming()) &&
-                      incoming().userId == request.auth.uid &&
-                      incoming().createdAt == request.time;
-
-      allow update: if isOwner(existing().userId) && isValidId(profileId) &&
-                      isValidProfile(incoming()) &&
-                      (!incoming().keys().hasAny(['userId']) || incoming().userId == existing().userId) &&
-                      (!incoming().keys().hasAny(['createdAt']) || incoming().createdAt == existing().createdAt) &&
-                      (!incoming().keys().hasAny(['updatedAt']) || incoming().updatedAt == request.time);
-
-      allow delete: if isOwner(existing().userId);
+      // Vitrine pública
+      allow get, list: if true;
+      // Criação e edição de conteúdo: somente via API (/api/profiles/save)
+      allow create: if false;
+      // A dona do anúncio pode apenas ligar/desligar "online"
+      allow update: if isOwner(resource.data.userId)
+                    && onlyChanges(['online', 'updatedAt'])
+                    && request.resource.data.online is bool
+                    && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt == request.time);
+      // Exclusão: pela API (remove também as mídias). Admin pode tudo via API.
+      allow delete: if isAdmin();
     }
 
-    // Users Collection
+    // ---------------------------------------------------------------- Usuárias
     match /users/{userId} {
-      allow get: if isOwner(userId);
-      
-      allow create: if isOwner(userId) && 
-                      incoming().createdAt == request.time;
-
-      allow update: if isOwner(userId) && 
-                      (!incoming().keys().hasAny(['updatedAt']) || incoming().updatedAt == request.time);
-
-      allow delete: if isOwner(userId);
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      // Cadastro inicial: só campos inofensivos (nada de admin, créditos, banimento...)
+      allow create: if isOwner(userId)
+                    && request.resource.data.keys().hasOnly(['displayName', 'email', 'createdAt', 'acceptedTermsAt'])
+                    && request.resource.data.createdAt == request.time
+                    && (!('displayName' in request.resource.data) || (request.resource.data.displayName is string && request.resource.data.displayName.size() <= 80))
+                    && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email);
+      allow update: if isOwner(userId)
+                    && onlyChanges(['displayName', 'updatedAt'])
+                    && request.resource.data.displayName is string
+                    && request.resource.data.displayName.size() <= 80;
+      allow delete: if false; // exclusão de conta via API/admin
     }
+
+    // ---------------------------------------------------------------- Pagamentos
+    match /payments/{paymentId} {
+      allow get: if isAdmin() || isOwner(resource.data.uid);
+      allow list: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
+    // ---------------------------------------------------------------- Moderação (admin)
+    match /reports/{id}    { allow read: if isAdmin(); allow write: if false; }
+    match /auditlog/{id}   { allow read: if isAdmin(); allow write: if false; }
+    match /bans/{id}       { allow read: if isAdmin(); allow write: if false; }
+
+    // Coleções exclusivas do servidor: trials, trials_ip, ratelimits, payment_intents, config
   }
 }

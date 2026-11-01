@@ -2,64 +2,124 @@
 
 @theme {
   --color-musa-pink: #FF1493;
+  --color-musa-red: #E0102F;
   --color-musa-gold: #D4AF37;
   --color-musa-yellow: #FFD700;
-  --color-musa-black: #0A0A0A;
-  --color-musa-dark: #1A1A1A;
-  --color-musa-zinc: #27272a;
-  
+  --color-musa-black: #070707;
+  --color-musa-dark: #141012;
+  --color-musa-zinc: #231c1f;
+
   --font-sans: "Outfit", "Helvetica Neue", Arial, sans-serif;
-  --font-serif: "Playfair Display", serif;
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-script: "Great Vibes", "Playfair Display", cursive;
+
+  --animate-shimmer: shimmer 3.2s linear infinite;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-glow: glow 2.8s ease-in-out infinite;
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-fade-up: fade-up .7s cubic-bezier(.2,.7,.2,1) both;
+
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes glow {
+  0%, 100% { box-shadow: 0 0 18px rgba(212, 175, 55, .25), 0 0 0 rgba(255, 20, 147, 0); }
+  50% { box-shadow: 0 0 34px rgba(212, 175, 55, .55), 0 0 22px rgba(255, 20, 147, .25); }
+}
+@keyframes marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @layer utilities {
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-  }
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
+  .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
 }
 
 @layer base {
+  html { scroll-behavior: smooth; }
   body {
     @apply bg-musa-black text-white antialiased overflow-x-hidden;
+    background-image:
+      radial-gradient(1200px 600px at 85% -10%, rgba(224, 16, 47, .12), transparent 60%),
+      radial-gradient(900px 500px at -10% 30%, rgba(212, 175, 55, .07), transparent 60%);
+    background-attachment: fixed;
   }
-
-  /* Custom Scrollbar */
-  ::-webkit-scrollbar {
-    width: 4px;
-    height: 4px;
-  }
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  ::-webkit-scrollbar-thumb {
-    background: rgba(255, 20, 147, 0.2);
-    border-radius: 10px;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 20, 147, 0.5);
-  }
-  
-  /* Firefox */
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 20, 147, 0.2) transparent;
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, .3); border-radius: 10px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(212, 175, 55, .6); }
+  * { scrollbar-width: thin; scrollbar-color: rgba(212, 175, 55, .3) transparent; }
+  :focus-visible { outline: 2px solid var(--color-musa-gold); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   }
 }
 
+/* Texto dourado metálico com brilho animado */
 .gradient-gold {
-  background: linear-gradient(135deg, var(--color-musa-gold), var(--color-musa-yellow));
+  background: linear-gradient(110deg, #b8860b 0%, #ffe9a3 22%, #d4af37 40%, #fff4c4 55%, #c9971c 75%, #ffe08a 100%);
+  background-size: 200% auto;
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
+  animation: shimmer 5s linear infinite;
+}
+.bg-gold {
+  background: linear-gradient(135deg, #a8790f 0%, #f5d77a 30%, #d4af37 55%, #fff1b8 75%, #b8860b 100%);
+  background-size: 200% 200%;
+}
+.bg-gold-anim { animation: shimmer 4s linear infinite; background-size: 200% 100%; }
+.gradient-pink { background: linear-gradient(135deg, #e0102f, #ff1493); }
+.premium-border { border: 1px solid var(--color-musa-gold); }
+
+.glass {
+  background: linear-gradient(180deg, rgba(30, 22, 25, .72), rgba(12, 10, 11, .82));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(212, 175, 55, .14);
 }
 
-.gradient-pink {
-  background: linear-gradient(135deg, var(--color-musa-pink), #ff69b4);
+/* Moldura neon dourada animada (cards Elite) */
+.frame-gold { position: relative; isolation: isolate; }
+.frame-gold::before {
+  content: ""; position: absolute; inset: -2px; border-radius: inherit; z-index: -1;
+  background: conic-gradient(from var(--a, 0deg), #d4af37, #fff1b8, #e0102f, #d4af37, #fff1b8, #d4af37);
+  animation: spin-border 5s linear infinite;
+}
+@property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes spin-border { to { --a: 360deg; } }
+
+/* Swiper — tema da marca */
+.musa-swiper { padding-bottom: 42px !important; }
+.musa-swiper .swiper-pagination-bullet { background: rgba(255, 255, 255, .35); opacity: 1; }
+.musa-swiper .swiper-pagination-bullet-active { background: var(--color-musa-gold); width: 22px; border-radius: 6px; }
+.musa-swiper .swiper-button-next,
+.musa-swiper .swiper-button-prev {
+  color: var(--color-musa-gold); width: 44px; height: 44px; border-radius: 999px;
+  background: rgba(0, 0, 0, .55); border: 1px solid rgba(212, 175, 55, .35); backdrop-filter: blur(6px);
+}
+.musa-swiper .swiper-button-next::after,
+.musa-swiper .swiper-button-prev::after { font-size: 16px; font-weight: 900; }
+@media (max-width: 640px) {
+  .musa-swiper .swiper-button-next, .musa-swiper .swiper-button-prev { display: none; }
 }
 
-.premium-border {
-  border: 1px solid var(--color-musa-gold);
-}
+.text-balance { text-wrap: balance; }
+.seo-prose h2 { font-family: var(--font-serif); font-size: 1.6rem; margin: 2rem 0 .75rem; color: #fff; }
+.seo-prose h3 { font-weight: 700; font-size: 1.1rem; margin: 1.5rem 0 .5rem; color: #f5d77a; }
+.seo-prose p { color: #b9b1b4; line-height: 1.8; margin-bottom: 1rem; }
+.seo-prose a { color: #d4af37; text-decoration: underline; text-underline-offset: 3px; }
+.seo-prose ul { list-style: disc; padding-left: 1.25rem; color: #b9b1b4; margin-bottom: 1rem; }
+.seo-prose li { margin: .35rem 0; }

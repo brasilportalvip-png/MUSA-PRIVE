@@ -1,0 +1,134 @@
+import crypto from 'crypto';
+import { getDb, Timestamp, FieldValue } from '../firebase';
+import { HttpError, Req, Res, getHeader } from '../http';
+import { requireAdmin, hash, normalizePhone, audit } from '../security';
+import { PLANS, TRIAL_DAYS, DAY_MS, DEFAULT_GRACE_HOURS, normalizePlanId, toMillis, slugify } from '../../shared/plans';
+import { matchCity } from '../../shared/cities';
+import { deleteProfileMedia } from './upload';
+
+function isCronCall(req: Req): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  const got = getHeader(req, 'authorization');
+  const want = `Bearer ${secret}`;
+  return got.length === want.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want));
+}
+
+/**
+ * Rotina diária (Vercel Cron) — também pode ser disparada pelo painel admin.
+ * 1) MIGRAÇÃO: perfis antigos (sem prazo) ganham 45 dias a partir da data da migração.
+ * 2) VENCIMENTO: perfis com prazo vencido ficam ocultos (status "expired").
+ * 3) EXCLUSÃO: vencidos há mais que a carência (padrão 72h) e sem plano contratado são excluídos.
+ */
+export async function runExpiry(req: Req, res: Res) {
+  let actor = 'cron';
+  if (!isCronCall(req)) {
+    const admin = await requireAdmin(req);
+    actor = admin.uid;
+  }
+  const summary = await expireNow();
+  await audit(actor, 'cron.expire', '-', summary);
+  return res.status(200).json({ ok: true, ...summary });
+}
+
+export async function expireNow() {
+  const db = getDb();
+  const now = Date.now();
+  const graceMs = Number(process.env.EXPIRY_GRACE_HOURS ?? DEFAULT_GRACE_HOURS) * 3600 * 1000;
+  const out = { migrated: 0, expired: 0, deleted: 0, pendingDeleted: 0, warnings: 0, serverNow: new Date(now).toISOString() };
+
+  const all = await db.collection('profiles').get();
+  let batch = db.batch();
+  let ops = 0;
+  const flush = async () => {
+    if (ops) await batch.commit();
+    batch = db.batch();
+    ops = 0;
+  };
+
+  for (const doc of all.docs) {
+    const p: any = doc.data();
+
+    // 1) Migração dos perfis existentes
+    if (!p.migratedV2) {
+      const planId = normalizePlanId(p.planId || p.planType || p.plan);
+      const phone = normalizePhone(p.phone || '');
+      const city = matchCity(p.location || '');
+      batch.update(doc.ref, {
+        planId,
+        planType: PLANS[planId].name,
+        isVip: planId !== 'free',
+        status: p.status && p.status !== 'active' ? p.status : 'active',
+        expiresAt: Timestamp.fromMillis(now + TRIAL_DAYS * DAY_MS),
+        phone,
+        phoneHash: phone ? hash('phone', phone) : '',
+        slug: p.slug || `${slugify(p.name)}-${slugify(city?.name || p.location || '')}`.replace(/-+$/, ''),
+        city: city?.name || '',
+        uf: city?.uf || '',
+        citySlug: city?.slug || '',
+        userEmail: FieldValue.delete(), // dado pessoal não pode ficar em documento público
+        stats: p.stats || { views: 0, contacts: 0 },
+        migratedV2: true,
+        migratedAt: FieldValue.serverTimestamp(),
+      });
+      // Quem já estava na plataforma consumiu o teste grátis
+      if (p.userId) batch.set(db.collection('trials').doc(hash('uid', p.userId)), { uid: p.userId, profileId: doc.id, at: FieldValue.serverTimestamp(), migrated: true });
+      if (phone) batch.set(db.collection('trials').doc(hash('phone', phone)), { uid: p.userId || '', profileId: doc.id, at: FieldValue.serverTimestamp(), migrated: true });
+      ops += 3;
+      out.migrated++;
+      if (ops >= 400) await flush();
+      continue;
+    }
+
+    const exp = toMillis(p.expiresAt);
+    if (exp == null) continue;
+
+    // 2) Venceu agora
+    if (p.status === 'active' && exp <= now) {
+      batch.update(doc.ref, { status: 'expired', expiredAt: Timestamp.fromMillis(now), updatedAt: FieldValue.serverTimestamp() });
+      ops++;
+      out.expired++;
+    }
+    // Aviso de vencimento próximo (3 dias)
+    else if (p.status === 'active' && exp - now < 3 * DAY_MS && !p.expiryWarned) {
+      batch.update(doc.ref, { expiryWarned: true });
+      ops++;
+      out.warnings++;
+    }
+    // 3) Exclusão após carência
+    else if (p.status === 'expired') {
+      const since = toMillis(p.expiredAt) ?? exp;
+      if (now - since >= graceMs) {
+        await deleteProfileMedia(p);
+        batch.delete(doc.ref);
+        batch.delete(db.collection('profile_private').doc(doc.id));
+        ops += 2;
+        out.deleted++;
+      }
+    } else if (p.status === 'pending_payment') {
+      const created = toMillis(p.createdAt) ?? now;
+      if (now - created >= 7 * DAY_MS) {
+        await deleteProfileMedia(p);
+        batch.delete(doc.ref);
+        batch.delete(db.collection('profile_private').doc(doc.id));
+        ops += 2;
+        out.pendingDeleted++;
+      }
+    }
+    if (ops >= 400) await flush();
+  }
+  await flush();
+
+  // Limpeza de contadores antigos de rate limit
+  const old = await db.collection('ratelimits').where('expireAt', '<', new Date(now)).limit(400).get();
+  if (!old.empty) {
+    const b = db.batch();
+    old.docs.forEach((d) => b.delete(d.ref));
+    await b.commit();
+  }
+  return out;
+}
+
+export function assertCronOrAdmin(req: Req) {
+  if (!isCronCall(req)) throw new HttpError(401, 'Não autorizado.');
+}

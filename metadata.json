@@ -1,6 +1,0 @@
-{
-  "name": "Musa Privé - VIP Gold",
-  "description": "Plataforma de elite para acompanhantes de luxo e modelos VIP. Sistema com Blog SEO, alta segurança e design harmônico.",
-  "requestFramePermissions": ["geolocation"],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
