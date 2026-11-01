@@ -24,8 +24,7 @@ Este é o guia para trazer tráfego orgânico ao site. As seções seguem a orde
 
 ## 2. Passo a passo no Google Search Console (dia 1)
 
-1. Acesse https://search.google.com/search-console e adicione a **propriedade de domínio** `musaprive.net`, verificando pelo DNS (registro TXT).
-   - Outra opção é a propriedade de prefixo de URL: cole o código em `index.html`, na linha `google-site-verification`.
+1. ✅ A metatag de verificação do Google (`WgcZ29owPWh-...`) **já está instalada** no `index.html`. Depois que o site novo estiver no ar, volte ao Search Console e clique em **Verificar**. Nunca remova essa tag.
 2. Em **Sitemaps**, envie os quatro endereços:
    - `https://www.musaprive.net/sitemap.xml`
    - `https://www.musaprive.net/sitemap-paginas.xml`
@@ -91,7 +90,7 @@ Hashtag própria da marca: **#MusaPrive**. Use em tudo, porque ela cria buscas d
 - **Urgência:** contagem regressiva ao vivo do prazo e alertas quando faltam menos de 3 dias.
 - **Escassez / exclusividade:** vitrine Elite no topo, com moldura dourada animada.
 - **Reciprocidade:** 45 dias grátis, sem cartão.
-- **Segurança:** selos de verificação, aviso +18, dicas antigolpe e botão de denúncia.
+- **Segurança:** selos de verificação, dicas antigolpe e botão de denúncia. Entrada direta, sem janela de idade bloqueando o primeiro impacto.
 - **Curiosidade:** pop-ups discretos de até 3 segundos (“Novas musas chegaram em {cidade}”), no máximo 6 por visita, sem bloquear a tela.
 - **Facilidade:** botão “Chamar no WhatsApp” com mensagem pronta.
 

@@ -149,7 +149,7 @@ const plansHtml = `<div class="plans">${PLAN_ORDER.map((id) => {
   return `<div class="box"><h3 style="margin-top:0">${p.name}</h3><p class="price">R$ ${p.price.toFixed(2).replace('.', ',')}<small style="font-size:13px;color:#999"> / ${p.days} dias</small></p><ul>${p.benefits.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>`;
 }).join('')}</div>`;
 
-const PAGES: PageDef[] = [
+const PAGES_BASE: PageDef[] = [
   {
     path: '/acompanhantes',
     title: 'Acompanhantes por Cidade no Brasil | Musa Privé',
@@ -320,7 +320,7 @@ ${HOME_FAQ.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p>
     focus: 'política de cookies',
     body: `<p>Esta <strong>Política de Cookies</strong> descreve as tecnologias de armazenamento usadas pela Musa Privé.</p>
 <h2>Cookies essenciais</h2><ul><li><strong>Sessão de login</strong> (Firebase Authentication): mantém você conectada.</li><li><strong>mp_did</strong>: identificador aleatório do aparelho, usado para segurança e para impedir o uso repetido do teste grátis.</li></ul>
-<h2>Preferências (armazenamento local)</h2><ul><li><strong>mp_age_ok</strong>: lembra a confirmação de maioridade.</li><li><strong>mp_favs</strong>: suas favoritas, salvas apenas no seu aparelho.</li></ul>
+<h2>Preferências (armazenamento local)</h2><ul><li><strong>mp_favs</strong>: suas favoritas, salvas apenas no seu aparelho.</li></ul>
 <h2>Como desativar</h2><p>Você pode apagar cookies nas configurações do navegador. Porém, sem os cookies essenciais, o login e a publicação de anúncios não funcionam.</p>
 <p>Mais detalhes na <a href="/politica-de-privacidade">Política de Privacidade</a>.</p>`,
   },
@@ -337,6 +337,25 @@ ${HOME_FAQ.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p>
   },
 ];
 
+
+// Parágrafos finais que reforçam a palavra-chave e o tamanho mínimo do texto (padrão Yoast)
+const EXTRA: Record<string, string> = {
+  '/acompanhantes': `<h2>Por que buscar acompanhantes por cidade</h2><p>Buscar <strong>acompanhantes por cidade</strong> economiza tempo e aumenta a segurança, porque você vê apenas quem atende na sua região. Cada página mostra os perfis ativos agora, com bairros, valores e estilo. Assim, a escolha fica rápida e tranquila.</p>`,
+  '/anuncie': `<h2>Dúvidas comuns de quem vai anunciar como acompanhante</h2><p>Antes de <strong>anunciar como acompanhante</strong>, tenha em mãos fotos recentes, seu WhatsApp de trabalho e uma descrição sincera. Perfis completos recebem mais contatos. Além disso, fotos tiradas com boa luz e sem filtros exagerados passam mais confiança. Em resumo: quanto mais verdadeiro o anúncio, mais clientes de qualidade ele atrai.</p>`,
+  '/planos': `<h2>Qual dos planos para anunciantes escolher?</h2><p>Se você está começando, use o teste grátis e observe as visitas no painel. Depois, compare os <strong>planos para anunciantes</strong>: o Turbo dá o primeiro empurrão, o VIP traz confiança e o Elite SEO coloca você no topo e no Google. Por isso, muitas anunciantes começam no Turbo e sobem para o Elite quando a agenda enche.</p>`,
+  '/como-funciona': `<h2>Resumo: como funciona o site de acompanhantes</h2><p>Em poucas palavras, <strong>como funciona o site de acompanhantes</strong> Musa Privé: o cliente encontra, conversa direto e combina tudo com a anunciante. A plataforma cuida da vitrine, da segurança e da moderação. Ou seja, cada um faz a sua parte, com transparência e discrição.</p>`,
+  '/seguranca': `<h2>Encontros seguros começam pela escolha certa</h2><p>Para ter <strong>encontros seguros</strong>, escolha perfis completos, converse antes pelo WhatsApp e desconfie de qualquer pressa ou pedido de dinheiro adiantado. Além disso, combine local e horário com clareza. Se algo parecer estranho, denuncie: a sua denúncia protege toda a comunidade.</p>`,
+  '/perguntas-frequentes': `<h2>Ainda tem dúvidas?</h2><p>Atualizamos estas <strong>perguntas frequentes</strong> sempre que surge uma dúvida nova de clientes ou anunciantes. Se a sua pergunta não está aqui, fale com o suporte pela página de <a href="/contato">contato</a>. Responderemos o mais rápido possível.</p>`,
+  '/sobre': `<h2>Nossa história</h2><p>A <strong>Musa Privé</strong> nasceu da vontade de oferecer um espaço bonito, organizado e seguro para anúncios adultos no Brasil. Em vez de classificados confusos, criamos vitrines por plano, páginas por cidade e um painel simples para as anunciantes. Além disso, investimos em tecnologia contra golpes, perfis falsos e abusos.</p><h2>O que nos diferencia</h2><p>Na Musa Privé, o visual premium caminha junto com regras claras: prazos transparentes, pagamento seguro e moderação ativa. Por isso, tanto clientes quanto anunciantes encontram aqui um ambiente de confiança.</p>`,
+  '/contato': `<h2>Horário e prazos de resposta</h2><p>O <strong>contato</strong> pelo WhatsApp é respondido todos os dias, normalmente em poucas horas. Pedidos sobre dados pessoais (LGPD) são tratados em até 15 dias, conforme a lei. Denúncias graves têm prioridade máxima e são analisadas no mesmo dia.</p><h2>Antes de entrar em contato</h2><p>Para agilizar, informe o nome do anúncio, a cidade e, se for sobre pagamento, a data e o valor. Assim, conseguimos localizar tudo rapidamente e resolver na primeira mensagem. Obrigado por fazer parte da Musa Privé.</p>`,
+  '/termos-de-uso': `<h2>11. Aceite dos termos de uso</h2><p>Ao criar conta, publicar ou navegar no site, você confirma que leu e concorda com estes <strong>termos de uso</strong>. Se não concordar com alguma regra, não utilize a plataforma.</p>`,
+  '/politica-de-privacidade': `<h2>9. Encarregado de dados (DPO)</h2><p>Dúvidas sobre esta <strong>política de privacidade</strong> ou sobre o tratamento dos seus dados podem ser enviadas pelo canal de <a href="/contato">contato</a>, indicando "LGPD" no assunto. Responderemos em até 15 dias.</p><h2>10. Transferência internacional</h2><p>Alguns provedores, como Google e Cloudinary, podem armazenar dados fora do Brasil. Nesses casos, exigimos garantias adequadas de proteção, conforme os artigos 33 a 36 da LGPD.</p><h2>11. Atualizações desta política</h2><p>Esta política pode mudar para refletir novas funções ou exigências legais. A data no início da página indica a versão em vigor.</p>`,
+  '/politica-de-cookies': `<h2>Cookies de terceiros</h2><p>Não usamos cookies de publicidade nem rastreadores de redes sociais. Os únicos serviços externos que podem gravar dados técnicos são o Google Firebase (login) e o Cloudflare Turnstile (proteção anti-robô), sempre para segurança e funcionamento do site.</p><h2>Atualizações da política de cookies</h2><p>Esta <strong>política de cookies</strong> é revisada sempre que um novo recurso passa a usar armazenamento no navegador. Assim, você sabe exatamente o que fica salvo no seu aparelho.</p>`,
+  '/aviso-legal': `<h2>Limitação de responsabilidade</h2><p>Este <strong>aviso legal</strong> também esclarece que a Musa Privé não garante a veracidade absoluta de cada informação publicada pelas anunciantes, embora aplique moderação ativa. Os usuários devem agir com prudência e seguir as dicas da página de <a href="/seguranca">segurança</a>.</p><h2>Propriedade intelectual</h2><p>A marca, o logotipo e o layout da Musa Privé são protegidos. As fotos pertencem às respectivas anunciantes e não podem ser copiadas ou reutilizadas sem autorização.</p>`,
+};
+
+const PAGES: PageDef[] = PAGES_BASE.map((p) => (EXTRA[p.path] ? { ...p, body: p.body + EXTRA[p.path] } : p));
+
 // Landing pages de cidade
 function cityPage(c: City): PageDef {
   const near = CITIES.filter((x) => x.uf === c.uf && x.slug !== c.slug).slice(0, 6);
@@ -345,6 +364,7 @@ function cityPage(c: City): PageDef {
   const faq = [
     { q: `Como encontrar acompanhantes em ${c.name}?`, a: `Veja a lista de perfis desta página ou abra a vitrine da Musa Privé filtrada por ${c.name}. Depois, toque em "Chamar no WhatsApp" no perfil escolhido.` },
     { q: `Quais bairros de ${c.name} têm mais anúncios?`, a: `Os anúncios em ${c.name} se concentram em bairros como ${c.bairros.slice(0, 4).join(', ')}. Use o filtro de bairro na busca para refinar.` },
+    { q: `É seguro procurar garotas de programa em ${c.name} pela Musa Privé?`, a: `Sim. Os anúncios de ${c.name} passam por moderação, só maiores de 18 anos podem anunciar e qualquer perfil suspeito pode ser denunciado. Nunca faça pagamento antecipado.` },
     { q: `Como anunciar em ${c.name}?`, a: `Crie sua conta, publique o anúncio informando ${c.name} como cidade e ganhe ${TRIAL_DAYS} dias grátis.` },
   ];
   return {
@@ -360,6 +380,8 @@ function cityPage(c: City): PageDef {
 <h2>Musas disponíveis em ${c.name}</h2>
 <div id="perfis-cidade" class="grid" data-city="${c.slug}" data-project="${firebaseCfg.projectId}" data-key="${firebaseCfg.apiKey}"><p class="empty">Carregando perfis de ${c.name}...</p></div>
 <p style="text-align:center;margin-top:18px"><a class="btn gold" href="/?cidade=${c.slug}#vitrine">Ver vitrine completa de ${c.name}</a></p>
+<h2>Acompanhantes, garotas de programa e modelos VIP em ${c.name}</h2>
+<p>Quem busca <strong>garotas de programa em ${c.name}</strong> ou acompanhantes VIP em ${c.state} encontra aqui uma vitrine organizada e segura. Cada anúncio mostra idade, região de atendimento, cachê e estilo. Assim, você compara as opções com calma e escolhe com confiança. Além disso, os perfis com selo de verificação passaram por checagem da moderação.</p>
 <h2>Bairros mais procurados em ${c.name}</h2>
 <p>Em ${c.name}, os anúncios costumam se concentrar em regiões como ${bairros}. Por isso, use o filtro de bairro na busca para encontrar alguém perto de você. Além disso, muitos perfis indicam se atendem em local próprio, hotel ou eventos.</p>
 <h2>Como escolher com segurança em ${c.name}</h2>
@@ -401,6 +423,11 @@ export function yoastCheck(p: PageDef): string[] {
   if (!norm(p.title).includes(norm(p.focus).split(' ')[0])) issues.push('palavra-chave fora do título');
   if (!norm(firstP).includes(norm(p.focus))) issues.push('palavra-chave fora do primeiro parágrafo');
   if (!/href="\//.test(p.body)) issues.push('sem links internos');
+  const words = text.split(' ').length;
+  const minWords = p.path.startsWith('/acompanhantes/') || ['/', '/anuncie', '/planos', '/acompanhantes', '/termos-de-uso', '/politica-de-privacidade'].includes(p.path) ? 300 : 150;
+  if (words < minWords) issues.push(`texto com ${words} palavras (mínimo ${minWords})`);
+  const occurrences = norm(text).split(norm(p.focus)).length - 1;
+  if (p.focus && occurrences < 2) issues.push('palavra-chave aparece menos de 2 vezes no texto');
   return issues;
 }
 

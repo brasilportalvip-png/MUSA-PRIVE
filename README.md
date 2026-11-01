@@ -3,7 +3,9 @@
 Site: https://www.musaprive.net
 
 ## Windows: um único arquivo
-Extraia o ZIP e clique duas vezes em **`MUSA-PRIVE.cmd`**. Ele instala, testa, compila, envia para o GitHub, abre o PR e abre o site em http://localhost:3000.
+Extraia o ZIP e clique duas vezes em **`MUSA-PRIVE.cmd`**. Ele instala, roda os testes, compila, faz o **teste de usuário real** (um navegador de verdade usando o site no computador e no celular), envia para o GitHub, abre o PR e abre o site em http://localhost:3000.
+
+Para testar também o login real, coloque `E2E_EMAIL` e `E2E_PASSWORD` de uma conta de teste no `.env`. Para testar o site que já está no ar: `npm run e2e:prod`.
 
 ## O que mudou nesta versão
 - **Relógio oficial do servidor** (horário de Brasília), que aparece no topo do site e nos painéis.

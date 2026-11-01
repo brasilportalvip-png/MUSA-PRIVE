@@ -35,7 +35,7 @@ async function start() {
 
   // Redirecionamentos 301 (mesmos do vercel.json)
   for (const r of vercelCfg.redirects || []) {
-    app.get(r.source, (_req, res) => res.redirect(301, r.destination));
+    app.get(r.source, (_req, res) => res.redirect(r.permanent ? 301 : 302, r.destination));
   }
 
   // API + páginas dinâmicas de SEO
@@ -59,7 +59,8 @@ async function start() {
     const dist = path.join(process.cwd(), 'dist');
     app.use('/assets', express.static(path.join(dist, 'assets'), { immutable: true, maxAge: '1y' }));
     app.use(express.static(dist, { extensions: ['html'], index: 'index.html', maxAge: '1h' }));
-    app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+    // Página inexistente = 404 de verdade (evita "soft 404" no Google)
+    app.use((_req, res) => res.status(404).sendFile(path.join(dist, '404.html')));
   }
 
   app.listen(PORT, '0.0.0.0', () => {

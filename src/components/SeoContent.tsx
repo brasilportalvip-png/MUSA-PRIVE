@@ -25,6 +25,13 @@ export default function SeoContent() {
             tranquila do que em classificados comuns.
           </p>
 
+          <h3>Acompanhantes VIP, garotas de programa e modelos</h3>
+          <p>
+            Seja qual for o termo que você usa para buscar — acompanhantes VIP, garotas de programa, modelos ou
+            companhia para eventos —, aqui tudo fica organizado por cidade e por plano. Assim, você compara fotos,
+            valores e estilo em poucos segundos e fala direto com quem escolheu.
+          </p>
+
           <h3>Como encontrar a acompanhante ideal</h3>
           <p>
             Primeiro, escolha a sua cidade no buscador. Em seguida, use os filtros de bairro, idade e valor. Por fim,
