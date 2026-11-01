@@ -19,6 +19,9 @@ const ERRORS: Record<string, string> = {
   'auth/invalid-email': 'E-mail inválido.',
   'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos.',
   'auth/network-request-failed': 'Sem conexão. Verifique sua internet.',
+  'auth/invalid-login-credentials': 'E-mail ou senha incorretos.',
+  'auth/user-disabled': 'Esta conta foi bloqueada. Fale com o suporte.',
+  'auth/internal-error': 'Serviço de login indisponível no momento. Tente novamente.',
 };
 
 export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: { isOpen: boolean; onClose: () => void; initialMode?: Mode }) {
@@ -60,7 +63,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: { 
         setTimeout(onClose, 2200);
       }
     } catch (err: any) {
-      setError(ERRORS[err?.code] || err?.message || 'Não foi possível concluir. Tente novamente.');
+      setError(ERRORS[err?.code] || (err?.code ? `Não foi possível concluir (${err.code}). Tente novamente.` : err?.message) || 'Não foi possível concluir. Tente novamente.');
     } finally {
       setLoading(false);
     }

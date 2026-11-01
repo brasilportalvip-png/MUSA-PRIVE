@@ -16,7 +16,8 @@ test('@ui entra direto no site (sem janela de idade) e mostra logo, título e vi
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/acompanhantes de luxo/i);
   await expect(page.getByText('Conteúdo para maiores de 18 anos')).toHaveCount(0);
-  await expect(page.locator('img[alt*="Musa Privé"]').first()).toBeVisible();
+  // o logo existe em versões para celular e computador: confere o que está visível
+  await expect(page.locator('img[alt*="Musa Privé"]:visible').first()).toBeVisible();
   await expect(page.locator('#vitrine')).toBeVisible();
   // vitrine: perfis OU mensagem de vazio — nunca quebrada
   await expect(page.locator('#vitrine article').first().or(page.getByText(/Nenhuma musa encontrada/))).toBeVisible({ timeout: 30_000 });
@@ -80,7 +81,8 @@ test('@ui login com senha errada mostra mensagem clara', async ({ page }) => {
   await page.getByPlaceholder('voce@email.com').fill(`naoexiste.${Date.now()}@exemplo.com`);
   await page.getByPlaceholder('••••••••').fill('senhaerrada123');
   await page.getByRole('dialog').getByRole('button', { name: /^entrar$/i }).click();
-  await expect(page.getByText(/incorretos|tentativas|conexão/i)).toBeVisible({ timeout: 20_000 });
+  // a mensagem precisa aparecer DENTRO da janela de login
+  await expect(page.getByRole('dialog').getByText(/incorretos|tentativas|conexão|indispon/i)).toBeVisible({ timeout: 20_000 });
 });
 
 test('@ui abrir perfil, favoritar e fechar (se houver perfis)', async ({ page }) => {
