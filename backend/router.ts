@@ -6,6 +6,7 @@ import { runExpiry } from './handlers/cron.js';
 import { adminAction, adminStats } from './handlers/admin.js';
 import { sitemapProfiles, sitemapProfilesTxt, renderProfile } from './handlers/seo.js';
 import { time, location, health } from './handlers/misc.js';
+import { vitrine, postsApi, setAvailability, refreshAi, shareKit, shortLink, renderBlog } from './handlers/growth.js';
 
 type Handler = (req: Req, res: Res) => Promise<any>;
 
@@ -15,6 +16,11 @@ const routes: Record<string, Handler> = {
   'GET /api/ping': health,
   'GET /api/location': location,
   'GET /api/me': me,
+  'GET /api/vitrine': vitrine,
+  'GET /api/posts': postsApi,
+  'POST /api/profiles/availability': setAvailability,
+  'POST /api/profiles/ai-refresh': refreshAi,
+  'GET /api/profiles/kit': shareKit,
   'POST /api/profiles/save': saveProfile,
   'POST /api/profiles/delete': deleteProfile,
   'POST /api/account/delete': deleteAccount,
@@ -49,6 +55,8 @@ export async function handle(req: Req, res: Res) {
   const method = (req.method || 'GET').toUpperCase();
   try {
     if (p.startsWith('/perfil/')) return await renderProfile(req, res);
+    if (p === '/novidades' || p.startsWith('/novidades/')) return await renderBlog(req, res);
+    if (p.startsWith('/m/')) return await shortLink(req, res);
     applyApiHeaders(req, res);
     if (method === 'OPTIONS') return res.status(204).end();
     const h = routes[`${method} ${p}`];

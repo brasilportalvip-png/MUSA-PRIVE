@@ -4,6 +4,7 @@ import { X, MessageCircle, Phone, Instagram, ShieldCheck, ChevronLeft, ChevronRi
 import { PublicProfile, profileImage } from './ProfileCard';
 import { normalizePlanId, PLANS } from '../constants';
 import { api, track } from '../lib/api';
+import { isAvailableNow, upcomingStops, formatStop } from '../../shared/tour';
 
 const PLAN_ICON = { elite_seo: Crown, vip: Gem, turbo: Zap, free: null } as const;
 
@@ -20,7 +21,10 @@ export default function ProfileModal({ profile, onClose, isFavorite, onToggleFav
   const plan = normalizePlanId(profile.planId || profile.planType);
   const PlanIcon = PLAN_ICON[plan];
   const city = profile.city ? `${profile.city}${profile.uf ? ' - ' + profile.uf : ''}` : profile.location;
-  const url = `${location.origin}/perfil/${profile.slug ? profile.slug + '-' : ''}${profile.id}`;
+  const url = profile.handle ? `${location.origin}/m/${profile.handle}` : `${location.origin}/perfil/${profile.slug ? profile.slug + '-' : ''}${profile.id}`;
+  const ai = profile.ai || {};
+  const available = isAvailableNow(profile as any, Date.now());
+  const stops = upcomingStops(profile as any, Date.now());
   const phone = String(profile.phone || '').replace(/\D/g, '');
 
   useEffect(() => {
@@ -89,7 +93,9 @@ export default function ProfileModal({ profile, onClose, isFavorite, onToggleFav
           <div className="flex flex-wrap items-center gap-2 mb-4">
             {PlanIcon && <span className="inline-flex items-center gap-1 bg-musa-gold/15 text-musa-gold text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest"><PlanIcon size={11} /> {PLANS[plan].short}</span>}
             {profile.verified && <span className="inline-flex items-center gap-1 bg-emerald-500/15 text-emerald-400 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest"><BadgeCheck size={11} /> Verificada</span>}
-            {profile.online !== false && <span className="inline-flex items-center gap-1.5 text-emerald-400 text-[10px] font-black uppercase tracking-widest"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Online</span>}
+            {available
+              ? <span className="inline-flex items-center gap-1.5 bg-emerald-400 text-black text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest"><span className="w-1.5 h-1.5 rounded-full bg-black animate-pulse" /> Disponível agora</span>
+              : profile.online !== false && <span className="inline-flex items-center gap-1.5 text-emerald-400 text-[10px] font-black uppercase tracking-widest"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Online</span>}
           </div>
 
           <h2 className="text-4xl sm:text-5xl font-bold font-serif mb-2">{profile.name}</h2>
@@ -104,7 +110,21 @@ export default function ProfileModal({ profile, onClose, isFavorite, onToggleFav
             ))}
           </div>
 
+          {ai.headline && <p className="font-serif italic text-xl text-musa-gold mb-3">{ai.headline}</p>}
+          {Array.isArray(ai.pitch) && ai.pitch.map((t: string, i: number) => <p key={i} className="text-sm text-gray-200 leading-relaxed mb-3">{t}</p>)}
+          {Array.isArray(ai.highlights) && ai.highlights.length > 0 && (
+            <ul className="flex flex-wrap gap-2 mb-5">
+              {ai.highlights.map((h: string) => <li key={h} className="text-[11px] font-bold px-3 py-1 rounded-full bg-musa-gold/10 text-musa-gold border border-musa-gold/30">✦ {h}</li>)}
+            </ul>
+          )}
           {profile.description && <p className="text-sm text-gray-300 leading-relaxed mb-6 whitespace-pre-line">{profile.description}</p>}
+
+          {stops.length > 0 && (
+            <div className="mb-6 p-4 rounded-2xl bg-violet-600/10 border border-violet-500/30">
+              <p className="text-[10px] text-violet-300 uppercase font-black tracking-widest mb-2 flex items-center gap-2"><MapPin size={13} /> Agenda de turnê</p>
+              <ul className="space-y-1 text-sm text-gray-200">{stops.map((s) => <li key={s.citySlug + s.from}>{formatStop(s)}</li>)}</ul>
+            </div>
+          )}
 
           {!!(profile.services?.length || profile.tags?.length) && (
             <div className="flex flex-wrap gap-2 mb-6">
@@ -143,6 +163,18 @@ export default function ProfileModal({ profile, onClose, isFavorite, onToggleFav
             </div>
             <button onClick={() => setReporting(true)} className="flex items-center gap-1.5 hover:text-red-400"><Flag size={14} /> Denunciar</button>
           </div>
+
+          {Array.isArray(ai.faq) && ai.faq.length > 0 && (
+            <div className="mt-5 space-y-2">
+              <p className="text-[10px] text-musa-gold uppercase font-black tracking-widest">Perguntas frequentes</p>
+              {ai.faq.map((f: { q: string; a: string }) => (
+                <details key={f.q} className="rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-sm">
+                  <summary className="cursor-pointer font-bold">{f.q}</summary>
+                  <p className="text-gray-300 mt-1.5">{f.a}</p>
+                </details>
+              ))}
+            </div>
+          )}
 
           <p className="mt-5 text-[11px] text-gray-500 flex gap-2 leading-relaxed">
             <ShieldCheck size={14} className="text-musa-gold shrink-0 mt-0.5" />

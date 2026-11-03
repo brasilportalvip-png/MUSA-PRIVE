@@ -10,6 +10,7 @@ export const STATIC_PAGES: { path: string; priority: number; changefreq: string 
   { path: '/', priority: 1.0, changefreq: 'hourly' },
   { path: '/acompanhantes', priority: 0.9, changefreq: 'daily' },
   { path: '/anuncie', priority: 0.9, changefreq: 'weekly' },
+  { path: '/alternativa-fatal-model', priority: 0.8, changefreq: 'monthly' },
   { path: '/planos', priority: 0.8, changefreq: 'weekly' },
   { path: '/como-funciona', priority: 0.7, changefreq: 'monthly' },
   { path: '/seguranca', priority: 0.7, changefreq: 'monthly' },

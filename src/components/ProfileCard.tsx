@@ -1,5 +1,6 @@
 import { MapPin, Heart, Crown, Zap, Gem, Video, BadgeCheck, Eye } from 'lucide-react';
 import { normalizePlanId, PlanId } from '../constants';
+import { isAvailableNow, activeStop } from '../../shared/tour';
 
 export interface PublicProfile {
   id: string;
@@ -52,6 +53,10 @@ export default function ProfileCard({ profile, isFavorite, onToggleFavorite, onO
   const Icon = s.icon;
   const city = profile.city ? `${profile.city}${profile.uf ? ' - ' + profile.uf : ''}` : profile.location;
   const href = `/perfil/${profile.slug ? profile.slug + '-' : ''}${profile.id}`;
+  const now = Date.now();
+  const available = isAvailableNow(profile as any, now);
+  const stop = activeStop(profile as any, now);
+  const touring = stop && stop.citySlug !== profile.citySlug ? stop : null;
 
   return (
     <article className={`group relative rounded-2xl bg-musa-dark overflow-visible transition-all duration-500 hover:-translate-y-1.5 ${s.wrap}`}>
@@ -88,6 +93,16 @@ export default function ProfileCard({ profile, isFavorite, onToggleFavorite, onO
                   <BadgeCheck size={11} /> Verificada
                 </span>
               )}
+              {available && (
+                <span className="inline-flex items-center gap-1 bg-emerald-400 text-black text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest shadow-lg shadow-emerald-500/30">
+                  <span className="w-1.5 h-1.5 rounded-full bg-black animate-pulse" /> Disponível agora
+                </span>
+              )}
+              {touring && (
+                <span className="inline-flex items-center gap-1 bg-violet-600 text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest">
+                  <MapPin size={11} /> Em turnê: {touring.city}
+                </span>
+              )}
             </div>
             <button
               onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggleFavorite(); }}
@@ -109,7 +124,7 @@ export default function ProfileCard({ profile, isFavorite, onToggleFavorite, onO
             </div>
             <p className="text-[11px] text-gray-300 flex items-center gap-1 truncate">
               <MapPin size={11} className="text-musa-red shrink-0" />
-              {profile.neighborhood ? `${profile.neighborhood} • ` : ''}{city}
+              {touring ? `Em ${touring.city} - ${touring.uf} até ${touring.to.slice(8, 10)}/${touring.to.slice(5, 7)}` : <>{profile.neighborhood ? `${profile.neighborhood} • ` : ''}{city}</>}
             </p>
             <div className="mt-3 flex items-center justify-between">
               <span className={`font-black text-sm ${plan === 'free' ? 'text-white' : 'text-musa-yellow'}`}>{profile.price || 'Consultar'}</span>

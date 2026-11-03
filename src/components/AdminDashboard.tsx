@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot, query, orderBy, limit } from 'firebase/firestore';
 import {
   X, RefreshCw, Search, Crown, Gem, Zap, Sparkles, Flag, BadgeCheck, Ban, Trash2, PauseCircle, PlayCircle,
-  Plus, Minus, Loader2, DollarSign, Users, AlertTriangle, Clock, Send, ScrollText, LayoutGrid,
+  Plus, Minus, Loader2, DollarSign, Users, AlertTriangle, Clock, Send, ScrollText, LayoutGrid, Wand2, Newspaper,
 } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { api } from '../lib/api';
@@ -46,7 +46,14 @@ export default function AdminDashboard({ onClose, onOpenProfile }: { onClose: ()
     setMsg(null);
     try {
       const r = await api('/api/admin/action', { body: { action, ...payload } });
-      setMsg(action === 'runExpiry' ? `Rotina executada: ${r.migrated} migrados, ${r.expired} vencidos, ${r.deleted + r.pendingDeleted} excluídos.` : action === 'indexnow' ? `${r.sent} URLs enviadas ao Bing/IndexNow.` : 'Ação concluída.');
+      setMsg(
+        action === 'runExpiry' ? `Rotina executada: ${r.migrated} migrados, ${r.expired} vencidos, ${r.deleted + r.pendingDeleted} excluídos.`
+        : action === 'indexnow' ? `${r.sent} URLs enviadas ao Bing/IndexNow.`
+        : action === 'postNow' ? (r.skipped ? `O post de hoje já existe: /novidades/${r.slug}` : `Post do dia publicado (${r.angle}, ${r.source === 'ia' ? 'Musa IA' : 'texto-modelo'}): /novidades/${r.slug}${r.error ? ` — aviso da IA: ${r.error}` : ''}`)
+        : action === 'aiBackfill' ? `Musa IA: ${r.done} de ${r.pending} anúncios atualizados.`
+        : action === 'aiRefresh' ? (r.source === 'ia' ? 'SEO do anúncio reescrito pela Musa IA.' : `SEO atualizado com texto-modelo${r.error ? ` (IA: ${r.error})` : ''}.`)
+        : action === 'verify' && r.referralRewarded ? 'Verificado. A anunciante que indicou ganhou 3 dias de destaque.'
+        : 'Ação concluída.');
       loadStats();
     } catch (e: any) {
       setMsg(e.message);
@@ -80,6 +87,10 @@ export default function AdminDashboard({ onClose, onOpenProfile }: { onClose: ()
               {busy === 'runExpiry-' ? <Loader2 size={14} className="animate-spin" /> : <Clock size={14} />} Rodar vencimentos
             </button>
             <button onClick={() => act('indexnow')} disabled={!!busy} className="flex items-center gap-2 px-4 py-2.5 rounded-full border border-white/15 text-xs font-black uppercase tracking-widest"><Send size={14} /> Enviar ao Bing</button>
+            <button onClick={() => act('postNow')} disabled={!!busy} title="Publica o post estratégico de hoje (se ainda não existir)" className="flex items-center gap-2 px-4 py-2.5 rounded-full border border-musa-gold/40 text-musa-gold text-xs font-black uppercase tracking-widest">{busy === 'postNow-' ? <Loader2 size={14} className="animate-spin" /> : <Newspaper size={14} />} Post do dia</button>
+            <button onClick={() => act('postNow', { force: true }, 'Refazer o post de hoje? O texto atual será substituído.')} disabled={!!busy} className="flex items-center gap-2 px-4 py-2.5 rounded-full border border-white/15 text-xs font-black uppercase tracking-widest"><RefreshCw size={14} /> Refazer post</button>
+            <button onClick={() => act('aiBackfill')} disabled={!!busy} title="Aplica a Musa IA nos anúncios que ainda não têm SEO da IA" className="flex items-center gap-2 px-4 py-2.5 rounded-full border border-white/15 text-xs font-black uppercase tracking-widest">{busy === 'aiBackfill-' ? <Loader2 size={14} className="animate-spin" /> : <Wand2 size={14} />} Musa IA nos anúncios</button>
+            <a href="/novidades" target="_blank" rel="noopener" className="flex items-center gap-2 px-4 py-2.5 rounded-full border border-white/15 text-xs font-black uppercase tracking-widest"><Newspaper size={14} /> Ver novidades</a>
             <button onClick={loadStats} className="p-2.5 rounded-full border border-white/15" aria-label="Atualizar"><RefreshCw size={15} /></button>
             <button onClick={onClose} className="flex items-center gap-2 px-4 py-2.5 rounded-full border border-white/15 text-xs font-bold"><X size={14} /> Fechar</button>
           </div>
@@ -151,6 +162,7 @@ export default function AdminDashboard({ onClose, onOpenProfile }: { onClose: ()
                         ? <Btn title="Reativar" onClick={() => act('unsuspend', { profileId: p.id })}><PlayCircle size={13} /></Btn>
                         : <Btn title="Suspender" onClick={() => act('suspend', { profileId: p.id, reason: prompt('Motivo da suspensão:') || '' })}><PauseCircle size={13} /></Btn>}
                       <Btn title="Banir (telefone, aparelho e conta)" danger onClick={() => act('ban', { profileId: p.id, reason: prompt('Motivo do banimento:') || '' }, 'Banir esta pessoa? Telefone, aparelho e conta ficarão bloqueados.')}><Ban size={13} /></Btn>
+                      <Btn title="Refazer SEO com a Musa IA" onClick={() => act('aiRefresh', { profileId: p.id })} loading={k('aiRefresh')}><Wand2 size={13} className={p.ai?.source === 'ia' ? 'text-musa-gold' : ''} /></Btn>
                       <Btn title="Excluir" danger onClick={() => act('delete', { profileId: p.id }, `Excluir definitivamente "${p.name}"?`)}><Trash2 size={13} /></Btn>
                     </div>
                   </div>

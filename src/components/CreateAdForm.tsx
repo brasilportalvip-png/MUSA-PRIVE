@@ -7,6 +7,9 @@ import { api, uploadMedia, ApiError } from '../lib/api';
 import { TURNSTILE_SITE_KEY, TRIAL_DAYS } from '../constants';
 import { CITIES } from '../../shared/cities';
 import Turnstile from './Turnstile';
+import { MAX_TOUR_STOPS, todayBR } from '../../shared/tour';
+
+interface TourRow { citySlug: string; from: string; to: string }
 
 const CATEGORIES = [
   { id: 'acompanhantes', name: 'Acompanhante' },
@@ -39,6 +42,7 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
   const [error, setError] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [honeypot, setHoneypot] = useState('');
+  const [tour, setTour] = useState<TourRow[]>([]);
   const startedAt = useRef(Date.now());
 
   useEffect(() => {
@@ -60,9 +64,11 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
         ...(initialData.images || (initialData.image ? [initialData.image] : [])).map((u: string) => ({ key: u, url: u, type: 'image' as const, status: 'done' as const, progress: 100 })),
         ...(initialData.videos || []).map((u: string) => ({ key: u, url: u, type: 'video' as const, status: 'done' as const, progress: 100 })),
       ]);
+      setTour(Array.isArray(initialData.tour) ? initialData.tour.map((t: any) => ({ citySlug: t.citySlug, from: t.from, to: t.to })) : []);
       setAgeOk(true);
       setTermsOk(true);
     } else {
+      setTour([]);
       setForm({ ...EMPTY });
       setMedia([]);
       setAgeOk(false);
@@ -111,6 +117,12 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
       if (uploading) return 'Aguarde o envio das mídias terminar.';
       if (!images.some((m) => m.status === 'done')) return 'Envie pelo menos 1 foto.';
     }
+    if (s === 3) {
+      for (const t of tour) {
+        if (!t.citySlug || !t.from || !t.to) return 'Complete a cidade e as datas de cada parada da turnê (ou remova a parada).';
+        if (t.to < t.from) return 'Na turnê, a data final não pode ser antes da data inicial.';
+      }
+    }
     if (s === 4) {
       if (!ageOk || !termsOk) return 'Confirme as declarações para publicar.';
       if (TURNSTILE_SITE_KEY && !turnstileToken) return 'Confirme que você não é um robô.';
@@ -126,7 +138,7 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
   };
 
   const submit = async () => {
-    for (const s of [1, 2, 4]) {
+    for (const s of [1, 2, 3, 4]) {
       const err = validateStep(s);
       if (err) { setError(err); setStep(s); return; }
     }
@@ -146,11 +158,14 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
           videos: videos.filter((m) => m.status === 'done').map((m) => m.url),
           ageConfirmed: ageOk,
           termsAccepted: termsOk,
+          tour: tour.filter((t) => t.citySlug && t.from && t.to),
+          ref: (() => { try { return localStorage.getItem('mp_ref') || undefined; } catch { return undefined; } })(),
           formStartedAt: startedAt.current,
           website: honeypot,
           turnstileToken,
         },
       });
+      try { localStorage.removeItem('mp_ref'); } catch { /* ignora */ }
       onComplete(r);
     } catch (e: any) {
       const msg = e instanceof ApiError ? e.message : 'Não foi possível salvar. Verifique sua conexão.';
@@ -260,6 +275,26 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
                     );
                   })}
                 </div>
+              </div>
+              <div className="p-4 rounded-2xl bg-violet-600/10 border border-violet-500/30 space-y-3">
+                <div>
+                  <p className="text-[10px] uppercase font-black tracking-widest text-violet-300">Agenda de turnê (grátis)</p>
+                  <p className="text-xs text-gray-400 mt-1">Vai atender em outra cidade? Informe a cidade e as datas: seu perfil aparece lá nos dias certos. Mudar de cidade na Musa é sempre grátis.</p>
+                </div>
+                {tour.map((t, i) => (
+                  <div key={i} className="grid grid-cols-[1fr_1fr_auto] sm:grid-cols-[1fr_auto_auto_auto] gap-2 items-center">
+                    <select value={t.citySlug} onChange={(e) => setTour((x) => x.map((y, j) => (j === i ? { ...y, citySlug: e.target.value } : y)))} className={`${inp} col-span-3 sm:col-span-1`} aria-label="Cidade da turnê">
+                      <option value="">Cidade...</option>
+                      {CITIES.map((c) => <option key={c.slug} value={c.slug}>{c.name} - {c.uf}</option>)}
+                    </select>
+                    <input type="date" value={t.from} min={todayBR(Date.now())} onChange={(e) => setTour((x) => x.map((y, j) => (j === i ? { ...y, from: e.target.value } : y)))} className={inp} aria-label="Data de chegada" />
+                    <input type="date" value={t.to} min={t.from || todayBR(Date.now())} onChange={(e) => setTour((x) => x.map((y, j) => (j === i ? { ...y, to: e.target.value } : y)))} className={inp} aria-label="Data de saída" />
+                    <button type="button" onClick={() => setTour((x) => x.filter((_, j) => j !== i))} aria-label="Remover parada" className="p-2 rounded-full bg-black/50 hover:bg-red-600"><Trash2 size={14} /></button>
+                  </div>
+                ))}
+                {tour.length < MAX_TOUR_STOPS && (
+                  <button type="button" onClick={() => setTour((x) => [...x, { citySlug: '', from: todayBR(Date.now()), to: todayBR(Date.now()) }])} className="text-xs font-black uppercase tracking-widest text-violet-300 hover:text-white">+ Adicionar cidade da turnê</button>
+                )}
               </div>
             </div>
           )}

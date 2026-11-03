@@ -1,4 +1,4 @@
 Contact: https://chat.whatsapp.com/FBcMKSuPmLU3bbMWyp19xp
-Expires: 2027-11-01T02:08:04.827Z
+Expires: 2027-11-03T12:06:32.067Z
 Preferred-Languages: pt, en
 Canonical: https://www.musaprive.net/.well-known/security.txt

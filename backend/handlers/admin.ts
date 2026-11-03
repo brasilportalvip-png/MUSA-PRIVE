@@ -5,6 +5,7 @@ import { PLANS, isPlanId, DAY_MS, toMillis, extendExpiry } from '../../shared/pl
 import { deleteProfileMedia } from './upload.js';
 import { expireNow } from './cron.js';
 import { pingIndexNow, allPublicUrls } from './seo.js';
+import { enrichProfileAi, generateDailyPost, backfillProfileAi, rewardReferral, invalidateVitrine } from './growth.js';
 
 /** Ações administrativas — todas registradas no auditlog. */
 export async function adminAction(req: Req, res: Res) {
@@ -50,6 +51,18 @@ export async function adminAction(req: Req, res: Res) {
     case 'verify':
       await getProfile();
       await profRef!.update({ verified: !!body.value });
+      // Indicação: quem trouxe esta anunciante ganha destaque quando ela é verificada
+      if (body.value) result.referralRewarded = await rewardReferral(id).catch(() => false);
+      break;
+    case 'aiRefresh':
+      await getProfile();
+      result = { ok: true, ...(await enrichProfileAi(id, { force: true })) };
+      break;
+    case 'aiBackfill':
+      result = { ok: true, ...(await backfillProfileAi(10, Date.now() + 50_000)) };
+      break;
+    case 'postNow':
+      result = await generateDailyPost({ force: !!body.force });
       break;
     case 'suspend':
       await getProfile();
@@ -106,6 +119,7 @@ export async function adminAction(req: Req, res: Res) {
     default:
       throw new HttpError(400, 'Ação desconhecida.');
   }
+  invalidateVitrine();
   await audit(admin.uid, `admin.${action}`, id || String(body.uid || body.reportId || '-'), { days: body.days, planId: body.planId });
   return res.status(200).json(result);
 }

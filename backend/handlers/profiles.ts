@@ -8,6 +8,21 @@ import { PLANS, TRIAL_DAYS, DAY_MS, slugify, toMillis } from '../../shared/plans
 import { matchCity } from '../../shared/cities.js';
 import { pingIndexNow, profileUrl } from './seo.js';
 import { deleteProfileMedia } from './upload.js';
+import { normalizeTour } from '../../shared/tour.js';
+import { enrichProfileAi, resolveReferrer, invalidateVitrine } from './growth.js';
+
+/** Musa IA: cria o SEO do anúncio logo após salvar (sem travar a publicação se a IA demorar). */
+async function runAiAfterSave(id: string) {
+  try {
+    await Promise.race([
+      enrichProfileAi(id, { timeoutMs: 15_000 }),
+      new Promise((resolve) => setTimeout(resolve, 17_000)),
+    ]);
+  } catch (e: any) {
+    console.warn('[musa-ia]', id, e?.message);
+  }
+  invalidateVitrine();
+}
 
 const CATEGORIES = ['acompanhantes', 'trans', 'homens', 'duplas', 'massagem'];
 
@@ -74,6 +89,8 @@ function sanitizeProfile(body: any, uid: string, existingMedia: Set<string>, isA
     city: city?.name || '',
     uf: city?.uf || '',
     citySlug: city?.slug || '',
+    // Agenda de turnê: grátis, quantas vezes quiser (cidades e datas validadas)
+    tour: normalizeTour(body.tour, Date.now()),
   };
 }
 
@@ -151,6 +168,7 @@ export async function saveProfile(req: Req, res: Res) {
     await db.collection('profiles').doc(editId!).update({ ...data, slug, updatedAt: FieldValue.serverTimestamp() });
     await audit(user.uid, 'profile.update', editId!);
     if (existing.status === 'active') pingIndexNow([profileUrl({ id: editId, slug })]);
+    await runAiAfterSave(editId!);
     return res.status(200).json({ ok: true, id: editId });
   }
 
@@ -164,6 +182,8 @@ export async function saveProfile(req: Req, res: Res) {
   const ref = db.collection('profiles').doc();
   const slug = `${slugify(data.name)}-${slugify(data.city || data.location)}`.replace(/-+$/, '');
   const expiresAt = trial.eligible ? now + TRIAL_DAYS * DAY_MS : now;
+  // Indicação: o código é o link curto de outra anunciante (?ref=nome-cidade)
+  const referredBy = user.isAdmin ? null : await resolveReferrer(body.ref, ownerUid).catch(() => null);
 
   await db.runTransaction(async (tx) => {
     if (trial.eligible && trial.refs.length) {
@@ -198,6 +218,7 @@ export async function saveProfile(req: Req, res: Res) {
       deviceHash: deviceId ? hash('device', deviceId) : '',
       fpHash: fp ? hash('fp', fp) : '',
       ipHash: hash('ip', ip),
+      referredBy: referredBy || null,
       createdAt: FieldValue.serverTimestamp(),
     });
     tx.set(db.collection('users').doc(user.uid), { trialUsedAt: trial.eligible ? FieldValue.serverTimestamp() : null }, { merge: true });
@@ -205,6 +226,7 @@ export async function saveProfile(req: Req, res: Res) {
 
   await audit(user.uid, 'profile.create', ref.id, { trial: trial.eligible, reason: trial.reason });
   if (trial.eligible) pingIndexNow([profileUrl({ id: ref.id, slug })]);
+  await runAiAfterSave(ref.id);
 
   return res.status(200).json({
     ok: true,
@@ -233,6 +255,7 @@ export async function deleteProfile(req: Req, res: Res) {
   await snap.ref.delete();
   await db.collection('profile_private').doc(id).delete().catch(() => {});
   await audit(user.uid, body.reason === 'refused_plan' ? 'profile.refused_plan' : 'profile.delete', id);
+  invalidateVitrine();
   return res.status(200).json({ ok: true });
 }
 

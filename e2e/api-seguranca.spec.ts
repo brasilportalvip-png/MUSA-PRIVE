@@ -71,3 +71,10 @@ test('@api página inexistente responde 404 de verdade (sem soft 404)', async ({
   const r = await request.get('/pagina-que-nao-existe-123');
   expect(r.status()).toBe(404);
 });
+
+test('@api Musa IA, "Disponível agora" e kit de divulgação exigem login', async ({ request }) => {
+  expect((await request.post('/api/profiles/availability', { data: { profileId: 'abcdef123', hours: 4 } })).status()).toBe(401);
+  expect((await request.post('/api/profiles/ai-refresh', { data: { profileId: 'abcdef123' } })).status()).toBe(401);
+  expect((await request.get('/api/profiles/kit?profileId=abcdef123')).status()).toBe(401);
+  expect((await request.post('/api/admin/action', { data: { action: 'postNow' } })).status()).toBe(401);
+});
