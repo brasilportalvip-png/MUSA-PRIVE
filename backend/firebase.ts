@@ -28,8 +28,15 @@ export function getAdmin() {
   return admin;
 }
 
+let dbConfigured = false;
 export function getDb() {
-  return getAdmin().firestore();
+  const db = getAdmin().firestore();
+  if (!dbConfigured) {
+    dbConfigured = true;
+    // Rede de segurança: um campo vazio (undefined) é ignorado em vez de derrubar a gravação inteira.
+    try { db.settings({ ignoreUndefinedProperties: true }); } catch { /* já configurado */ }
+  }
+  return db;
 }
 
 export const FieldValue = admin.firestore.FieldValue;

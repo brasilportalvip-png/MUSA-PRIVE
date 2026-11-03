@@ -1,7 +1,8 @@
 import crypto from 'crypto';
 import { getAdmin, getDb, FieldValue } from './firebase.js';
 import { HttpError, Req, getHeader, getIp } from './http.js';
-export { normalizePhone, normalizeEmail, moderate, clean, stripContacts } from './sanitize.js';
+export { normalizePhone, normalizeEmail, moderate, clean, stripContacts, stripUndefined } from './sanitize.js';
+import { stripUndefined } from './sanitize.js';
 
 // ---------------------------------------------------------------------------
 // Hash com sal: dados sensíveis (IP, telefone, aparelho) nunca são gravados em texto puro.
@@ -139,7 +140,7 @@ export async function verifyHuman(req: Req, body: any) {
 
 export async function audit(actor: string, action: string, target: string, details: any = {}) {
   try {
-    await getDb().collection('auditlog').add({ actor, action, target, details, at: FieldValue.serverTimestamp() });
+    await getDb().collection('auditlog').add({ actor, action, target, details: stripUndefined(details ?? {}), at: FieldValue.serverTimestamp() });
   } catch (e) {
     console.warn('[audit] falhou', e);
   }
