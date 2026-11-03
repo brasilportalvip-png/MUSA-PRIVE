@@ -21,6 +21,17 @@ Para testar também o login real, coloque `E2E_EMAIL` e `E2E_PASSWORD` de uma co
 - **SEO completo**: veja [`docs/MARKETING-SEO.md`](docs/MARKETING-SEO.md).
 - **Segurança**: veja [`docs/SEGURANCA.md`](docs/SEGURANCA.md). Dez falhas graves foram corrigidas.
 
+## Musa IA e estratégia de crescimento (v2.3)
+- **Musa IA no anúncio:** ao publicar ou editar, a IA escreve o título e a descrição para o Google, a apresentação, os destaques, as perguntas frequentes e os textos de divulgação, com as palavras-chave da cidade, do bairro e as variações de busca ("GP", "garotas de programa", "acompanhantes sp"...). Nada explícito, nada inventado; se a IA falhar, entra um texto-modelo.
+- **Post estratégico diário do site** em `/novidades`: cada dia um assunto (cidade, bairro, recrutamento de anunciantes, turnê, categoria, guia), com as musas **Elite** em destaque, FAQ, links internos e aviso automático ao Google/Bing.
+- **Agenda de turnê grátis**: a anunciante informa cidades e datas; o perfil aparece em cada cidade no dia certo.
+- **Disponível agora** (2, 4, 8 ou 12 horas) e filtro **Perto de mim** (GPS do aparelho, sem expor endereço).
+- **Kit de divulgação**: link curto `musaprive.net/m/nome-cidade`, textos prontos para X/Telegram/WhatsApp e hashtags.
+- **Indicação**: quem indica outra anunciante ganha 3 dias de destaque quando a indicada é verificada pela moderação.
+- **Vitrine em cache** (`/api/vitrine`): o banco é lido 1 vez por minuto para todos os visitantes (o site aguenta crescer sem estourar a cota do Firebase).
+- **Página `/alternativa-fatal-model`** para quem procura outra plataforma (sem citar preços de terceiros).
+- Para ligar a IA: cadastre `GEMINI_API_KEY` na Vercel (a mesma chave dos outros sites).
+
 ## Publicar em produção (Vercel)
 1. Rode o **`MUSA-PRIVE.cmd`** e, na aba do GitHub que ele abre, clique em **Merge pull request**. A Vercel publica sozinha.
 2. Em Vercel → Settings → Environment Variables, cadastre as variáveis do `.env.example`.

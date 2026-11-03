@@ -1,13 +1,15 @@
 import { motion } from 'motion/react';
-import { Users, Crown, Gem, BadgeCheck, Video, Sparkles } from 'lucide-react';
+import { Users, Crown, Gem, BadgeCheck, Video, Sparkles, Zap, Navigation } from 'lucide-react';
 
 export const CATEGORIES = [
   { id: 'all', icon: Users, name: 'Todas', color: 'text-gray-300' },
+  { id: 'disponiveis', icon: Zap, name: 'Disponível agora', color: 'text-emerald-400' },
+  { id: 'perto', icon: Navigation, name: 'Perto de mim', color: 'text-sky-400' },
   { id: 'elite', icon: Crown, name: 'Elite', color: 'text-musa-gold' },
   { id: 'vip', icon: Gem, name: 'VIP', color: 'text-musa-pink' },
   { id: 'verified', icon: BadgeCheck, name: 'Verificadas', color: 'text-emerald-400' },
   { id: 'videos', icon: Video, name: 'Com vídeo', color: 'text-musa-red' },
-  { id: 'new', icon: Sparkles, name: 'Novidades', color: 'text-orange-400' },
+  { id: 'new', icon: Sparkles, name: 'Novas musas', color: 'text-orange-400' },
 ];
 
 export default function CategoryBar({ activeCategory, onCategoryChange }: { activeCategory: string; onCategoryChange: (id: string) => void }) {

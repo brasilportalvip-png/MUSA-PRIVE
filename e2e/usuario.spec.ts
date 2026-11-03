@@ -138,3 +138,43 @@ test('@conta login real, painel com contagem regressiva', async ({ page }) => {
   await expect(page.getByText('Painel da anunciante')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/Tempo restante no ar|Crie seu anúncio/).first()).toBeVisible();
 });
+
+// ------------------------------------------------------------------ Musa IA + estratégia (v2.3)
+test('@ui filtro "Disponível agora" funciona e a vitrine nunca quebra', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /disponível agora/i }).first().click();
+  await expect(page.locator('#vitrine h2').first()).toContainText(/disponíveis/i);
+  await expect(page.locator('#vitrine article').first().or(page.getByText(/Nenhuma musa encontrada/))).toBeVisible({ timeout: 30_000 });
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('@ui filtro "Perto de mim" usa a localização do aparelho', async ({ page, context }) => {
+  const errors = watchErrors(page);
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: -22.9, longitude: -47.06 }); // Campinas
+  await page.goto('/');
+  await page.getByRole('button', { name: /perto de mim/i }).first().click();
+  await expect(page.locator('#vitrine h2').first()).toContainText(/perto de/i);
+  await expect(page.locator('#vitrine article').first().or(page.getByText(/Nenhuma musa encontrada/))).toBeVisible({ timeout: 30_000 });
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('@ui página "Novidades da Musa" (post diário) abre no celular e no computador', async ({ page }) => {
+  const r = await page.goto('/novidades');
+  expect(r?.status()).toBe(200);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/novidades da musa/i);
+  await expect(page.getByRole('link', { name: /anunciar grátis/i }).first()).toBeVisible();
+});
+
+test('@ui página "Alternativa à Fatal Model" mostra o diferencial: anunciar e mudar de cidade grátis', async ({ page }) => {
+  await page.goto('/alternativa-fatal-model');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/alternativa/i);
+  await expect(page.getByText(/mudança de cidade é sempre grátis/i).first()).toBeAttached();
+});
+
+test('@ui página de cidade fala de turnê e mudança de cidade grátis', async ({ page }) => {
+  await page.goto('/acompanhantes/campinas-sp');
+  await expect(page.getByRole('heading', { name: /GP, garotas de programa e acompanhantes de luxo em Campinas/i })).toBeVisible();
+  await expect(page.getByText(/agenda de turnê/i).first()).toBeVisible();
+});

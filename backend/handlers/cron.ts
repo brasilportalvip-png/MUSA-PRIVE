@@ -5,6 +5,7 @@ import { requireAdmin, hash, normalizePhone, audit } from '../security.js';
 import { PLANS, TRIAL_DAYS, DAY_MS, DEFAULT_GRACE_HOURS, normalizePlanId, toMillis, slugify } from '../../shared/plans.js';
 import { matchCity } from '../../shared/cities.js';
 import { deleteProfileMedia } from './upload.js';
+import { runGrowth } from './growth.js';
 
 function isCronCall(req: Req): boolean {
   const secret = process.env.CRON_SECRET;
@@ -26,9 +27,12 @@ export async function runExpiry(req: Req, res: Res) {
     const admin = await requireAdmin(req);
     actor = admin.uid;
   }
+  const started = Date.now();
   const summary = await expireNow();
-  await audit(actor, 'cron.expire', '-', summary);
-  return res.status(200).json({ ok: true, ...summary });
+  // Marketing diário: post estratégico do site + SEO da IA nos anúncios que ainda não têm
+  const growth = await runGrowth(started + 55_000).catch((e: any) => ({ error: e?.message }));
+  await audit(actor, 'cron.expire', '-', { ...summary, growth });
+  return res.status(200).json({ ok: true, ...summary, growth });
 }
 
 export async function expireNow() {

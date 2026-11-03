@@ -18,6 +18,7 @@ import { CITIES, City } from '../shared/cities';
 import { HOME_FAQ, SAFETY_TIPS } from '../shared/content';
 import { PLANS, PLAN_ORDER, TRIAL_DAYS } from '../shared/plans';
 import { SITE_URL, SITE_NAME, STATIC_PAGES, CITY_PAGES } from '../shared/site';
+import { cityAliases } from '../shared/seoKeywords';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUB = path.join(ROOT, 'public');
@@ -121,7 +122,7 @@ ${(p.jsonLd || []).map(ld).join('\n')}
 <body>
 <header class="top">
 <a href="/" aria-label="${SITE_NAME} — início"><img src="/brand/logo-sm.webp" alt="${SITE_NAME}" width="257" height="96"></a>
-<nav aria-label="Menu"><a href="/">Início</a><a href="/acompanhantes">Cidades</a><a href="/planos">Planos</a><a href="/anuncie">Anunciar</a><a href="/seguranca">Segurança</a></nav>
+<nav aria-label="Menu"><a href="/">Início</a><a href="/acompanhantes">Cidades</a><a href="/novidades">Novidades</a><a href="/planos">Planos</a><a href="/anuncie">Anunciar</a><a href="/seguranca">Segurança</a></nav>
 <a class="btn" href="/?anunciar=1">Anunciar grátis</a>
 </header>
 <main>
@@ -150,6 +151,38 @@ const plansHtml = `<div class="plans">${PLAN_ORDER.map((id) => {
 }).join('')}</div>`;
 
 const PAGES_BASE: PageDef[] = [
+  {
+    path: '/alternativa-fatal-model',
+    title: 'Alternativa à Fatal Model e Skokka: Anuncie Grátis',
+    description: 'Procurando uma alternativa à Fatal Model e à Skokka? Na Musa Privé você anuncia grátis por 45 dias e muda de cidade sem pagar taxa, quantas vezes quiser.',
+    h1: 'Alternativa à Fatal Model: <em>anuncie grátis</em>',
+    focus: 'alternativa à fatal model',
+    body: `<p class="lead">Procurando uma <strong>alternativa à Fatal Model</strong>, à Skokka, ao Photo Acompanhantes ou ao Garota com Local? A Musa Privé foi criada para quem quer anunciar com mais liberdade: <strong>${TRIAL_DAYS} dias grátis</strong>, contato direto no WhatsApp e <strong>mudança de cidade sempre grátis</strong>.</p>
+<h2>O que você ganha anunciando na Musa Privé</h2>
+<ul>
+<li><strong>Começo grátis:</strong> ${TRIAL_DAYS} dias sem cartão de crédito, uma vez por pessoa.</li>
+<li><strong>Mudar de cidade não custa nada:</strong> atualize a cidade quantas vezes quiser, sem taxa.</li>
+<li><strong>Agenda de turnê:</strong> informe as cidades e as datas e seu perfil aparece em cada uma no dia certo.</li>
+<li><strong>Página própria no Google:</strong> a Musa IA escreve o título, a descrição e as perguntas frequentes do seu perfil.</li>
+<li><strong>Destaque nos posts diários:</strong> as musas Elite aparecem todos os dias nas novidades do site.</li>
+<li><strong>Contato direto:</strong> o cliente chama no seu WhatsApp; a Musa Privé não intermedeia encontros nem valores.</li>
+</ul>
+<h2>Por que procurar uma alternativa à Fatal Model</h2>
+<p>Cada plataforma tem suas regras e seus preços, e vale comparar antes de decidir. Na Musa Privé as regras são simples e públicas: o básico é grátis e você só paga se quiser mais destaque, com os dias somados ao seu prazo. Veja os <a href="/planos">planos</a> e o <a href="/anuncie">passo a passo para anunciar</a>.</p>
+<p>Você pode, inclusive, manter seu anúncio em outros sites e usar a Musa Privé como mais uma vitrine. Quanto mais lugares mostram seu perfil, mais clientes encontram você.</p>
+<h2>Como migrar em poucos minutos</h2>
+<ol><li>Crie sua conta e confirme o e-mail.</li><li>Envie suas fotos reais e escreva sobre o seu atendimento.</li><li>Escolha a cidade e, se fizer turnê, cadastre a agenda.</li><li>Publique: a Musa IA cuida do SEO e o perfil é enviado ao Google e ao Bing.</li></ol>
+<h2>Perguntas frequentes</h2>
+<details><summary>A Musa Privé é ligada à Fatal Model ou à Skokka?</summary><p>Não. Fatal Model, Skokka, Photo Acompanhantes e Garota com Local são marcas de seus respectivos donos. A Musa Privé é uma plataforma independente.</p></details>
+<details><summary>Quanto custa mudar de cidade na Musa Privé?</summary><p>Nada. A mudança de cidade é sempre grátis, quantas vezes você quiser.</p></details>
+<details><summary>Preciso sair das outras plataformas?</summary><p>Não. Você pode anunciar em vários sites ao mesmo tempo.</p></details>
+<p>Pronta para testar uma <strong>alternativa à Fatal Model</strong> sem custo? <a class="btn" href="/?anunciar=1">Criar meu anúncio grátis</a></p>`,
+    jsonLd: [faqLd([
+      { q: 'A Musa Privé é ligada à Fatal Model ou à Skokka?', a: 'Não. Fatal Model, Skokka, Photo Acompanhantes e Garota com Local são marcas de seus respectivos donos. A Musa Privé é uma plataforma independente.' },
+      { q: 'Quanto custa mudar de cidade na Musa Privé?', a: 'Nada. A mudança de cidade é sempre grátis, quantas vezes você quiser.' },
+      { q: 'Preciso sair das outras plataformas?', a: 'Não. Você pode anunciar em vários sites ao mesmo tempo.' },
+    ])],
+  },
   {
     path: '/acompanhantes',
     title: 'Acompanhantes por Cidade no Brasil | Musa Privé',
@@ -180,6 +213,11 @@ ${cityLinks(CITIES)}
 <li><strong>Vitrine por plano:</strong> carrossel animado e grade de destaque para cada nível de plano.</li>
 <li><strong>Painel completo:</strong> contagem regressiva do prazo, visitas, cliques no WhatsApp e renovação com um toque.</li>
 <li><strong>Segurança:</strong> moderação diária, bloqueio de perfis falsos e denúncia com um clique.</li>
+<li><strong>Mudança de cidade grátis:</strong> troque de cidade quantas vezes quiser, sem pagar taxa nenhuma.</li>
+<li><strong>Agenda de turnê:</strong> informe as cidades e datas e seu perfil aparece em cada cidade no dia certo.</li>
+<li><strong>Musa IA:</strong> a inteligência artificial escreve o título, a descrição e as perguntas do seu perfil para o Google.</li>
+<li><strong>Disponível agora:</strong> ligue o selo por algumas horas e apareça primeiro para quem procura na hora.</li>
+<li><strong>Kit de divulgação e indicação:</strong> link curto, textos prontos para o X e o Telegram e destaque grátis ao indicar outra anunciante verificada.</li>
 </ul>
 <h2>Como funciona o teste grátis</h2>
 <p>Primeiro, crie sua conta e confirme o e-mail. Em seguida, preencha seus dados, envie fotos reais e publique. O teste vale ${TRIAL_DAYS} dias e pode ser usado <strong>uma única vez por pessoa</strong> — conferimos conta, telefone e aparelho para evitar abusos.</p>
@@ -366,7 +404,10 @@ function cityPage(c: City): PageDef {
     { q: `Quais bairros de ${c.name} têm mais anúncios?`, a: `Os anúncios em ${c.name} se concentram em bairros como ${c.bairros.slice(0, 4).join(', ')}. Use o filtro de bairro na busca para refinar.` },
     { q: `É seguro procurar garotas de programa em ${c.name} pela Musa Privé?`, a: `Sim. Os anúncios de ${c.name} passam por moderação, só maiores de 18 anos podem anunciar e qualquer perfil suspeito pode ser denunciado. Nunca faça pagamento antecipado.` },
     { q: `Como anunciar em ${c.name}?`, a: `Crie sua conta, publique o anúncio informando ${c.name} como cidade e ganhe ${TRIAL_DAYS} dias grátis.` },
+    { q: `Procurando GP ou garota de programa em ${c.name}?`, a: `Na Musa Privé você encontra garotas de programa, GP e acompanhantes de luxo em ${c.name} com fotos reais e contato direto no WhatsApp.` },
+    { q: `Pago para mudar meu anúncio para ${c.name}?`, a: `Não. Na Musa Privé a mudança de cidade é sempre grátis, e a agenda de turnê mostra seu perfil em ${c.name} nos dias em que você estiver aqui.` },
   ];
+  const aliases = cityAliases(c.slug);
   return {
     path: `/acompanhantes/${c.slug}`,
     title: `Acompanhantes em ${c.name} - ${c.uf} | Musa Privé`.slice(0, 60),
@@ -384,11 +425,14 @@ function cityPage(c: City): PageDef {
 <p>Quem busca <strong>garotas de programa em ${c.name}</strong> ou acompanhantes VIP em ${c.state} encontra aqui uma vitrine organizada e segura. Cada anúncio mostra idade, região de atendimento, cachê e estilo. Assim, você compara as opções com calma e escolhe com confiança. Além disso, os perfis com selo de verificação passaram por checagem da moderação.</p>
 <h2>Bairros mais procurados em ${c.name}</h2>
 <p>Em ${c.name}, os anúncios costumam se concentrar em regiões como ${bairros}. Por isso, use o filtro de bairro na busca para encontrar alguém perto de você. Além disso, muitos perfis indicam se atendem em local próprio, hotel ou eventos.</p>
+<h2>GP, garotas de programa e acompanhantes de luxo em ${c.name}</h2>
+<p>Não importa como você procura: ${[...aliases.map((a) => `"acompanhantes ${a}"`), `"GP ${c.name}"`, `"garotas de programa ${c.name}"`, `"acompanhantes de luxo ${c.name}"`, `"profissionais do sexo em ${c.name}"`].join(', ')} ou até "puta em ${c.name}" levam você à mesma vitrine organizada e segura. Use o filtro <strong>Disponível agora</strong> para ver quem está atendendo neste momento e o filtro <strong>Perto de mim</strong> para ver primeiro quem está mais próximo.</p>
+<p>Musas de outras cidades também chegam em turnê: pela agenda de turnê, o perfil aparece aqui em ${c.name} nos dias em que ela estiver na cidade. Acompanhe as <a href="/novidades">novidades da Musa</a> para saber quem está chegando.</p>
 <h2>Como escolher com segurança em ${c.name}</h2>
 <ul>${SAFETY_TIPS.slice(0, 4).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
 <p>Consulte também o nosso <a href="/seguranca">guia de segurança</a> completo.</p>
 <h2>Anuncie em ${c.name}</h2>
-<p>É acompanhante em ${c.name} ou região? Então crie seu perfil em minutos e ganhe <strong>${TRIAL_DAYS} dias grátis</strong>. Depois, se quiser aparecer no topo desta página, conheça os <a href="/planos">planos Turbo, VIP e Elite SEO</a>.</p>
+<p>É acompanhante em ${c.name} ou região? Então crie seu perfil em minutos e ganhe <strong>${TRIAL_DAYS} dias grátis</strong>. Mudar de cidade é <strong>sempre grátis</strong>, e a Musa IA escreve o texto de SEO do seu perfil sozinha. Depois, se quiser aparecer no topo desta página e nos posts diários, conheça os <a href="/planos">planos Turbo, VIP e Elite SEO</a>.</p>
 <p><a class="btn" href="/?anunciar=1">Anunciar em ${c.name}</a></p>
 <h2>Perguntas frequentes sobre ${c.name}</h2>
 ${faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}

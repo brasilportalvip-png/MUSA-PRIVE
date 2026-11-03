@@ -7,7 +7,7 @@
   "trailingSlash": false,
   "functions": {
     "api/router.ts": {
-      "maxDuration": 30,
+      "maxDuration": 60,
       "includeFiles": "{backend,shared}/**"
     }
   },
@@ -66,6 +66,18 @@
     {
       "source": "/perfil/:path*",
       "destination": "/api/router?__path=perfil/:path*"
+    },
+    {
+      "source": "/novidades",
+      "destination": "/api/router?__path=novidades"
+    },
+    {
+      "source": "/novidades/:path*",
+      "destination": "/api/router?__path=novidades/:path*"
+    },
+    {
+      "source": "/m/:path*",
+      "destination": "/api/router?__path=m/:path*"
     },
     {
       "source": "/sitemap-perfis.xml",

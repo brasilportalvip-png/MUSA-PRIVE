@@ -124,3 +124,20 @@ Hashtag própria da marca: **#MusaPrive**. Use em tudo, porque ela cria buscas d
 | 6 meses | Top 3 em pelo menos 10 cidades; tráfego orgânico maior que todos os outros canais somados |
 
 > Ninguém consegue garantir a posição nº 1 no Google. Quem promete isso está mentindo. O que este projeto garante é seguir 100% das diretrizes técnicas do Google e do Bing, o pré-requisito para chegar lá. O resto vem com conteúdo novo (perfis), backlinks e tempo.
+
+
+## Musa IA e marketing automático (v2.3)
+
+| O quê | Quando roda | Onde aparece |
+|---|---|---|
+| SEO do anúncio (título, descrição, apresentação, FAQ, textos de divulgação) | ao publicar/editar o anúncio e na rotina diária | página do perfil, vitrine, painel da anunciante |
+| Post estratégico do dia | rotina diária (cron) ou botão "Post do dia" no admin | `/novidades`, faixa "Novidades da Musa" na home, sitemap |
+| Agenda de turnê | quando a anunciante cadastra | página da cidade da turnê, vitrine filtrada, posts |
+| Disponível agora | quando a anunciante liga (2 a 12 horas) | selo na vitrine e filtro "Disponível agora" |
+| Indicação | quando a anunciante indicada é verificada | 3 dias de destaque para quem indicou |
+
+**Semana de posts:** cidade → bairro → anunciantes → cidade → turnê → categoria → guia. A cidade do dia é a que tem mais musas (Elite valem mais) e não apareceu nos posts recentes; sem anunciantes, o site percorre as 44 cidades.
+
+**Regras do texto da IA:** nada explícito, nada que remeta a menor, sem telefone/links, sem inventar números ou depoimentos, sem falar preço de concorrentes. Tudo passa pelo mesmo filtro de moderação dos anúncios. Se a IA falhar ou responder fora das regras, o site usa o texto-modelo — nunca fica sem SEO.
+
+**Palavras-chave:** cidade + bairro + variações ("acompanhantes sp", "GP Campinas", "garotas de programa"), categorias (trans, maduras...), intenção ("disponíveis hoje", "perto de mim"), recrutamento ("anunciar como acompanhante grátis", "mudança de cidade grátis"). Termos populares entram nas perguntas frequentes das páginas de cidade e dos posts, não nos perfis de luxo.

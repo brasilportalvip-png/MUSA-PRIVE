@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { Home, Plus, Crown, User, ArrowUp, ShieldCheck, Lock, CreditCard, MapPin, Heart, CheckCircle2, X } from 'lucide-react';
 import Header from './components/Header';
 import Hero, { AdvancedFilters } from './components/Hero';
@@ -26,6 +26,10 @@ import { DEMO_MODE, PLAN_ORDER, PlanId, isProfilePublic, normalizePlanId, toMill
 import { CITIES, CITY_BY_SLUG, matchCity } from '../shared/cities';
 import { InstallAppBanner } from './components/InstallAppButton';
 import { demoProfiles } from './lib/demo';
+import { servesCity, isAvailableNow, isBoosted, currentCitySlug } from '../shared/tour';
+import { distanceToCity } from '../shared/geo';
+
+interface PostSummary { slug: string; title: string; description: string; date: string; image?: string | null }
 
 type Intent = null | 'create' | 'dashboard' | { plan: PlanId };
 
@@ -65,13 +69,63 @@ export default function App() {
   const [processing, setProcessing] = useState(false);
 
   // ------------------------------------------------------------------ dados
+  // Vitrine em cache no servidor (lê o banco 1 vez por minuto para todos os visitantes).
+  // Se a rota falhar, cai para a leitura direta do Firestore como antes.
   useEffect(() => {
-    return onSnapshot(
-      collection(db, 'profiles'),
-      (s) => { setAll(s.docs.map((d) => ({ id: d.id, ...(d.data() as any) }))); setLoaded(true); },
-      () => setLoaded(true),
-    );
+    let stop: (() => void) | null = null;
+    let timer: any = null;
+    let alive = true;
+    const load = async () => {
+      try {
+        const r = await fetch('/api/vitrine', { headers: { Accept: 'application/json' } });
+        if (!r.ok) throw new Error(String(r.status));
+        const d = await r.json();
+        if (alive) { setAll(Array.isArray(d.profiles) ? d.profiles : []); setLoaded(true); }
+      } catch {
+        if (!stop && alive) {
+          stop = onSnapshot(
+            collection(db, 'profiles'),
+            (s) => { setAll(s.docs.map((d) => ({ id: d.id, ...(d.data() as any) }))); setLoaded(true); },
+            () => setLoaded(true),
+          );
+        }
+      }
+    };
+    load();
+    timer = setInterval(() => { if (!stop && document.visibilityState === 'visible') load(); }, 90_000);
+    return () => { alive = false; clearInterval(timer); stop?.(); };
   }, []);
+
+  // O anúncio da própria anunciante (mesmo vencido ou aguardando plano)
+  const [mine, setMine] = useState<PublicProfile[]>([]);
+  useEffect(() => {
+    if (!user) { setMine([]); return; }
+    return onSnapshot(query(collection(db, 'profiles'), where('userId', '==', user.uid)), (s) => setMine(s.docs.map((d) => ({ id: d.id, ...(d.data() as any) }))), () => {});
+  }, [user]);
+
+  // Indicação: guarda o código ?ref= para usar quando a nova anunciante publicar
+  useEffect(() => {
+    const ref = new URLSearchParams(location.search).get('ref');
+    if (ref && /^[a-z0-9-]{3,60}$/.test(ref)) { try { localStorage.setItem('mp_ref', ref); } catch { /* ignora */ } }
+  }, []);
+
+  // Novidades da Musa (post estratégico diário)
+  const [posts, setPosts] = useState<PostSummary[]>([]);
+  useEffect(() => {
+    fetch('/api/posts?limit=4').then((r) => (r.ok ? r.json() : { posts: [] })).then((d) => setPosts(d.posts || [])).catch(() => {});
+  }, []);
+
+  // Perto de mim (GPS do aparelho, só quando o cliente toca no filtro)
+  const [coords, setCoords] = useState<[number, number] | null>(null);
+  useEffect(() => {
+    if (category !== 'perto' || coords) return;
+    if (!navigator.geolocation) { notify('Seu aparelho não informa a localização. Mostrando a cidade detectada.'); return; }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setCoords([pos.coords.latitude, pos.coords.longitude]),
+      () => notify('Localização não autorizada. Mostrando primeiro a sua cidade.'),
+      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 600_000 },
+    );
+  }, [category]);
 
   // Sugestão de cidade por IP (não filtra sozinho: só oferece o atalho)
   useEffect(() => {
@@ -99,7 +153,8 @@ export default function App() {
       if (city !== 'all') {
         const c = CITY_BY_SLUG[city];
         const pcs = p.citySlug || matchCity(p.location || '')?.slug;
-        if (c && pcs !== c.slug) return false;
+        // Atende na cidade OU está em turnê nela hoje
+        if (c && pcs !== c.slug && !servesCity(p as any, c.slug, nowMinute * 60000)) return false;
       }
       const plan = normalizePlanId(p.planId || p.planType);
       if (category === 'elite' && plan !== 'elite_seo') return false;
@@ -107,6 +162,7 @@ export default function App() {
       if (category === 'verified' && !p.verified) return false;
       if (category === 'videos' && !p.videos?.length) return false;
       if (category === 'new' && (toMillis(p.createdAt) || 0) < serverNow() - 7 * 86400000) return false;
+      if (category === 'disponiveis' && !isAvailableNow(p as any, nowMinute * 60000)) return false;
       if (term && ![p.name, p.location, p.neighborhood, p.description, ...(p.tags || []), ...(p.services || [])].some((v) => String(v || '').toLowerCase().includes(term))) return false;
       if (advanced) {
         if (advanced.neighborhood && !String(p.neighborhood || p.location || '').toLowerCase().includes(advanced.neighborhood.toLowerCase())) return false;
@@ -118,22 +174,35 @@ export default function App() {
       }
       return true;
     });
-  }, [publicProfiles, search, city, category, advanced, onlyFavs, favorites]);
+  }, [publicProfiles, search, city, category, advanced, onlyFavs, favorites, nowMinute]);
 
   const byPlan = useMemo(() => {
     const groups: Record<PlanId, PublicProfile[]> = { elite_seo: [], vip: [], turbo: [], free: [] };
     for (const p of filtered) groups[normalizePlanId(p.planId || p.planType)].push(p);
-    // dentro de cada plano: online e verificadas primeiro, depois mais recentes
+    // dentro de cada plano: perto de mim (se ligado), disponível agora, destaque por indicação,
+    // online e verificadas primeiro, depois mais recentes
+    const t = nowMinute * 60000;
+    const here: [number, number] | null = category === 'perto' ? coords : null;
+    const nearCity = category === 'perto' && !coords ? (city !== 'all' ? city : detectedCity?.slug) : null;
+    const dist = (p: PublicProfile) => {
+      const slug = currentCitySlug(p as any, t);
+      if (here) return distanceToCity(here, slug) ?? 99999;
+      if (nearCity) return slug === nearCity ? 0 : 1;
+      return 0;
+    };
     for (const k of PLAN_ORDER) {
       groups[k].sort((a, b) =>
+        dist(a) - dist(b) ||
+        Number(isAvailableNow(b as any, t)) - Number(isAvailableNow(a as any, t)) ||
+        Number(isBoosted(b as any, t)) - Number(isBoosted(a as any, t)) ||
         Number(b.online !== false) - Number(a.online !== false) ||
         Number(!!b.verified) - Number(!!a.verified) ||
         (toMillis(b.updatedAt) || 0) - (toMillis(a.updatedAt) || 0));
     }
     return groups;
-  }, [filtered]);
+  }, [filtered, category, coords, city, detectedCity, nowMinute]);
 
-  const myProfile = useMemo(() => (user ? all.find((p) => p.userId === user.uid) : undefined), [all, user]);
+  const myProfile = useMemo(() => (user ? mine[0] || all.find((p) => p.userId === user.uid) : undefined), [all, mine, user]);
 
   // ------------------------------------------------------------------ rotas (URL)
   const openProfile = useCallback((p: PublicProfile, push = true) => {
@@ -266,7 +335,7 @@ export default function App() {
                 <div className="flex flex-wrap items-end justify-between gap-4 mb-12">
                   <div>
                     <h2 className="text-3xl md:text-4xl font-bold font-serif">
-                      {onlyFavs ? 'Suas favoritas' : city !== 'all' ? <>Acompanhantes em <span className="gradient-gold">{CITY_BY_SLUG[city]?.name}</span></> : isFiltered ? 'Resultado da busca' : <>Vitrine <span className="gradient-gold">exclusiva</span></>}
+                      {onlyFavs ? 'Suas favoritas' : category === 'disponiveis' ? <>Disponíveis <span className="gradient-gold">agora</span></> : category === 'perto' ? <>Perto de <span className="gradient-gold">você</span></> : city !== 'all' ? <>Acompanhantes em <span className="gradient-gold">{CITY_BY_SLUG[city]?.name}</span></> : isFiltered ? 'Resultado da busca' : <>Vitrine <span className="gradient-gold">exclusiva</span></>}
                     </h2>
                     <p className="text-sm text-gray-400 mt-2">{totalShown} {totalShown === 1 ? 'perfil disponível' : 'perfis disponíveis'} • ordem: Elite SEO → VIP → Turbo → Novas</p>
                   </div>
@@ -292,6 +361,30 @@ export default function App() {
                 )}
               </section>
 
+              {/* Novidades da Musa: post estratégico diário */}
+              {posts.length > 0 && (
+                <section className="px-4 md:px-8 pb-14" aria-label="Novidades da Musa">
+                  <div className="max-w-6xl mx-auto">
+                    <div className="flex items-end justify-between gap-4 mb-6">
+                      <h2 className="text-3xl font-bold font-serif">Novidades da <span className="gradient-gold">Musa</span></h2>
+                      <a href="/novidades" className="text-xs font-black uppercase tracking-widest text-musa-gold border-b border-musa-gold">Ver todas</a>
+                    </div>
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {posts.map((p) => (
+                        <a key={p.slug} href={`/novidades/${p.slug}`} className="group glass rounded-2xl overflow-hidden border border-white/10 hover:border-musa-gold/60 transition-colors">
+                          {p.image && <img src={p.image} alt="" loading="lazy" className="w-full aspect-[16/10] object-cover group-hover:scale-105 transition-transform duration-700" />}
+                          <div className="p-4">
+                            <p className="text-[10px] uppercase tracking-widest text-gray-500 font-black">{p.date.split('-').reverse().join('/')}</p>
+                            <p className="font-bold mt-1 leading-snug">{p.title}</p>
+                            <p className="text-xs text-gray-400 mt-2 line-clamp-2">{p.description}</p>
+                          </div>
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                </section>
+              )}
+
               {/* Faixa de conversão para anunciantes */}
               <section className="px-4 md:px-8 pb-16">
                 <div className="relative max-w-6xl mx-auto overflow-hidden rounded-[2rem] frame-gold">
@@ -305,6 +398,8 @@ export default function App() {
                       <h2 className="text-3xl md:text-4xl font-bold font-serif mb-4">Mais clientes, <span className="gradient-gold">menos esforço</span></h2>
                       <ul className="space-y-2 text-sm text-gray-300 mb-7">
                         <li>✔ {TRIAL_DAYS} dias grátis, sem cartão</li>
+                        <li>✔ Mudança de cidade sempre grátis + agenda de turnê</li>
+                        <li>✔ Musa IA: seu perfil pronto para o Google</li>
                         <li>✔ Contato direto no seu WhatsApp</li>
                         <li>✔ Página própria indexada no Google e no Bing</li>
                         <li>✔ Planos a partir de R$ 39 — dias somados ao seu prazo</li>

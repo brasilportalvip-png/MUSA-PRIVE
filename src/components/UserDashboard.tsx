@@ -10,6 +10,7 @@ import { db, auth, sendEmailVerification, sendPasswordResetEmail, updateProfile 
 import { api } from '../lib/api';
 import { useServerNow } from '../lib/serverTime';
 import Countdown from './Countdown';
+import GrowthPanel from './GrowthPanel';
 import { PLANS, PAID_PLANS, PlanId, normalizePlanId, toMillis, DEFAULT_GRACE_HOURS, formatDateTimeBR, SUPPORT_WHATSAPP_LINK, TRIAL_DAYS } from '../constants';
 
 interface Props {
@@ -234,6 +235,8 @@ export default function UserDashboard({ onClose, onEditProfile, onShowCreateAd, 
                           <Alert tone="orange">Faltam menos de 3 dias! Renove agora para não perder sua posição — os dias são somados ao prazo atual.</Alert>
                         )}
                       </div>
+
+                      {status !== 'suspended' && <GrowthPanel ad={ad} now={now} onNotice={setNotice} />}
 
                       {status !== 'suspended' && (
                         <div className="glass rounded-[2rem] p-6 md:p-8">
