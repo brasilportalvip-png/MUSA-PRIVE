@@ -69,6 +69,6 @@ service cloud.firestore {
     match /auditlog/{id}   { allow read: if isAdmin(); allow write: if false; }
     match /bans/{id}       { allow read: if isAdmin(); allow write: if false; }
 
-    // Coleções exclusivas do servidor: trials, trials_ip, ratelimits, payment_intents, config
+    // Coleções exclusivas do servidor: trials, trials_ip, ratelimits, payment_intents, special_orders, config
   }
 }

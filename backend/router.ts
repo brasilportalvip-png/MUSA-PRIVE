@@ -1,6 +1,6 @@
 import { HttpError, Req, Res, applyApiHeaders } from './http.js';
 import { saveProfile, deleteProfile, deleteAccount, me, track, report } from './handlers/profiles.js';
-import { createPreference, webhook, mpOauthUrl, mpOauthCallback } from './handlers/payments.js';
+import { createPreference, createSpecialPreference, specialOrderStatus, webhook, mpOauthUrl, mpOauthCallback } from './handlers/payments.js';
 import { signUpload } from './handlers/upload.js';
 import { runExpiry } from './handlers/cron.js';
 import { adminAction, adminStats } from './handlers/admin.js';
@@ -28,6 +28,8 @@ const routes: Record<string, Handler> = {
   'POST /api/report': report,
   'POST /api/upload/sign': signUpload,
   'POST /api/payments/create-preference': createPreference,
+  'POST /api/payments/special-preference': createSpecialPreference,
+  'GET /api/payments/special-order': specialOrderStatus,
   'POST /api/payments/webhook': webhook,
   'POST /api/mercadopago-webhook': webhook, // compatibilidade com a URL antiga
   'GET /api/payments/webhook': webhook,

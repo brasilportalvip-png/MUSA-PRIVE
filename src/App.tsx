@@ -8,6 +8,7 @@ import Sidebar from './components/Sidebar';
 import CategoryBar from './components/CategoryBar';
 import PlanShowcase from './components/PlanShowcase';
 import Pricing from './components/Pricing';
+import SpecialTarotPlan, { SpecialOrderReturn } from './components/SpecialTarotPlan';
 import Shorts from './components/Shorts';
 import AuthModal from './components/AuthModal';
 import CreateAdForm from './components/CreateAdForm';
@@ -31,7 +32,7 @@ import { distanceToCity } from '../shared/geo';
 
 interface PostSummary { slug: string; title: string; description: string; date: string; image?: string | null }
 
-type Intent = null | 'create' | 'dashboard' | { plan: PlanId };
+type Intent = null | 'create' | 'dashboard' | { plan: PlanId } | { special: string };
 
 function readFavorites(): Set<string> {
   try { return new Set(JSON.parse(localStorage.getItem('mp_favs') || '[]')); } catch { return new Set(); }
@@ -247,6 +248,7 @@ export default function App() {
     setIntent(null);
     if (i === 'create') startCreate();
     else if (i === 'dashboard') setShowDash(true);
+    else if (typeof i === 'object' && 'special' in i) chooseSpecial(i.special);
     else if (typeof i === 'object') choosePlan(i.plan);
   }, [user, intent, myProfile]);
 
@@ -268,6 +270,19 @@ export default function App() {
     setProcessing(true);
     try {
       const r = await api<{ init_point: string }>('/api/payments/create-preference', { body: { planId: plan, profileId: myProfile.id } });
+      window.location.href = r.init_point;
+    } catch (e: any) {
+      setProcessing(false);
+      notify(e.message);
+    }
+  }
+
+  /** Plano Especial (tarot): mesmo processo dos outros planos — conta + Mercado Pago. Não precisa de anúncio. */
+  async function chooseSpecial(planId: string) {
+    if (!user) { setIntent({ special: planId }); setShowAuth('signup'); return; }
+    setProcessing(true);
+    try {
+      const r = await api<{ orderId: string; init_point: string }>('/api/payments/special-preference', { body: { planId } });
       window.location.href = r.init_point;
     } catch (e: any) {
       setProcessing(false);
@@ -316,7 +331,7 @@ export default function App() {
 
         <main className="flex-1">
           {view === 'pricing' ? (
-            <Pricing onSelect={choosePlan} onBack={() => setView('home')} />
+            <Pricing onSelect={choosePlan} onSelectSpecial={chooseSpecial} onBack={() => setView('home')} />
           ) : (
             <>
               <Hero
@@ -385,6 +400,9 @@ export default function App() {
                 </section>
               )}
 
+              {/* Plano Especial: jogo de tarot com profissional (WhatsApp) */}
+              <SpecialTarotPlan variant="banner" onBuy={chooseSpecial} onSeePlans={() => { setView('pricing'); window.scrollTo({ top: 0 }); }} />
+
               {/* Faixa de conversão para anunciantes */}
               <section className="px-4 md:px-8 pb-16">
                 <div className="relative max-w-6xl mx-auto overflow-hidden rounded-[2rem] frame-gold">
@@ -416,6 +434,7 @@ export default function App() {
         </main>
 
         <Footer onPricing={() => setView('pricing')} onCreate={startCreate} />
+        <SpecialOrderReturn onBuy={chooseSpecial} />
       </div>
 
       {/* Modais */}
