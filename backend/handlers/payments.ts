@@ -6,10 +6,11 @@ const mp: any = (mpNs as any).default ?? mpNs;
 const { MercadoPagoConfig, Preference, Payment } = mp;
 type MercadoPagoConfig = any;
 import { getDb, Timestamp, FieldValue } from '../firebase.js';
-import { HttpError, Req, Res, readJsonBody, assertSameOrigin, getHeader, getQuery, siteUrl } from '../http.js';
+import { HttpError, Req, Res, readJsonBody, assertSameOrigin, getHeader, getQuery, siteUrl, getIp } from '../http.js';
 import { requireUser, rateLimit, audit } from '../security.js';
 import { PLANS, PAID_PLANS, PlanId, extendExpiry, toMillis, DAY_MS } from '../../shared/plans.js';
 import { pingIndexNow, profileUrl } from './seo.js';
+import { getSpecialPlan, specialReference, parseSpecialReference } from '../../shared/specialPlans.js';
 
 let cached: { client: MercadoPagoConfig; at: number } | null = null;
 
@@ -75,6 +76,92 @@ export async function createPreference(req: Req, res: Res) {
   return res.status(200).json({ id: pref.id, init_point: pref.init_point });
 }
 
+/**
+ * Plano Especial (ex.: jogo de tarot): mesmo processo dos outros planos — conta + Mercado Pago.
+ * Não precisa ter anúncio. O preço vem do servidor. Depois de pagar, a pessoa envia o
+ * comprovante no WhatsApp para agendar (jogo em até 3 dias).
+ */
+export async function createSpecialPreference(req: Req, res: Res) {
+  assertSameOrigin(req);
+  const user = await requireUser(req);
+  await rateLimit('special-pay', user.uid, 8, 600);
+  const body = await readJsonBody(req, 2000);
+  const plan = getSpecialPlan(String(body.planId || ''));
+  if (!plan) throw new HttpError(400, 'Plano inválido.');
+
+  const client = await mpClient();
+  if (!client) throw new HttpError(503, 'Pagamentos indisponíveis no momento: Mercado Pago não configurado.', 'NO_MP');
+
+  const orderId = `esp_${Date.now().toString(36)}${crypto.randomBytes(5).toString('hex')}`;
+  const base = siteUrl();
+  const back = (st: string) => `${base}/?especial=${orderId}&pagamento=${st}`;
+  const pref = await new Preference(client).create({
+    body: {
+      items: [{ id: plan.id, title: `${plan.badge} — ${plan.title}`, quantity: 1, currency_id: 'BRL', unit_price: plan.price }],
+      external_reference: specialReference(orderId, plan.id),
+      metadata: { special_order_id: orderId, special_plan_id: plan.id, uid: user.uid },
+      back_urls: { success: back('sucesso'), failure: back('falhou'), pending: back('pendente') },
+      auto_return: 'approved',
+      notification_url: `${base}/api/payments/webhook`,
+      statement_descriptor: 'MUSAPRIVE',
+      payment_methods: { installments: 1 },
+    },
+  });
+  await getDb().collection('special_orders').doc(orderId).set({
+    planId: plan.id, amount: plan.price, status: 'created', uid: user.uid, email: user.email || '', preferenceId: String(pref.id), createdAt: FieldValue.serverTimestamp(),
+  });
+  return res.status(200).json({ orderId, init_point: pref.init_point });
+}
+
+/** Situação do pedido especial (para a tela de "envie o comprovante"). Sem dados pessoais. */
+export async function specialOrderStatus(req: Req, res: Res) {
+  const id = String(getQuery(req).get('id') || '');
+  if (!/^esp_[a-z0-9]{8,40}$/.test(id)) throw new HttpError(400, 'Pedido inválido.');
+  await rateLimit('special-status', getIp(req), 60, 600);
+  const snap = await getDb().collection('special_orders').doc(id).get();
+  if (!snap.exists) throw new HttpError(404, 'Pedido não encontrado.');
+  const o: any = snap.data();
+  return res.status(200).json({ orderId: id, planId: o.planId, status: o.status, paid: o.status === 'paid', paymentId: o.paymentId || null });
+}
+
+async function handleSpecialPayment(pay: any, dataId: string, orderId: string, planId: string) {
+  const plan = getSpecialPlan(planId)!;
+  const db = getDb();
+  const payRef = db.collection('payments').doc(dataId);
+  const orderRef = db.collection('special_orders').doc(orderId);
+  const status = String(pay.status || '');
+  const amount = Number(pay.transaction_amount || 0);
+  const result = await db.runTransaction(async (tx) => {
+    const [paySnap, orderSnap] = await tx.getAll(payRef, orderRef);
+    const prev: any = paySnap.exists ? paySnap.data() : null;
+    if (!orderSnap.exists) {
+      tx.set(payRef, { kind: 'special', orderId, planId, amount, status, applied: false, flag: 'order-missing', at: FieldValue.serverTimestamp() }, { merge: true });
+      return 'order-missing';
+    }
+    if (status === 'approved') {
+      if (prev?.applied) return 'already-applied';
+      if (pay.currency_id !== 'BRL' || amount + 0.001 < plan.price) {
+        tx.set(payRef, { kind: 'special', orderId, planId, amount, status, applied: false, flag: 'amount-mismatch', at: FieldValue.serverTimestamp() }, { merge: true });
+        tx.update(orderRef, { status: 'amount-mismatch', paymentId: dataId, updatedAt: FieldValue.serverTimestamp() });
+        return 'amount-mismatch';
+      }
+      tx.update(orderRef, { status: 'paid', paymentId: dataId, paidAt: FieldValue.serverTimestamp(), payerEmail: pay.payer?.email || '', updatedAt: FieldValue.serverTimestamp() });
+      tx.set(payRef, { kind: 'special', orderId, planId, amount, status, applied: true, at: FieldValue.serverTimestamp() }, { merge: true });
+      return 'paid';
+    }
+    if ((status === 'refunded' || status === 'charged_back' || status === 'cancelled') && prev?.applied && !prev?.reversed) {
+      tx.update(orderRef, { status: 'refunded', updatedAt: FieldValue.serverTimestamp() });
+      tx.set(payRef, { status, reversed: true, reversedAt: FieldValue.serverTimestamp() }, { merge: true });
+      return 'reversed';
+    }
+    if (!prev?.applied) tx.update(orderRef, { status: status === 'rejected' ? 'rejected' : 'pending', paymentId: dataId, updatedAt: FieldValue.serverTimestamp() });
+    tx.set(payRef, { kind: 'special', orderId, planId, amount, status, applied: !!prev?.applied, at: FieldValue.serverTimestamp() }, { merge: true });
+    return `status-${status}`;
+  });
+  await audit('mercadopago', `special.${result}`, orderId, { paymentId: dataId, planId });
+  return result;
+}
+
 /** Valida a assinatura x-signature do Mercado Pago (quando MP_WEBHOOK_SECRET está configurado). */
 function verifySignature(req: Req, dataId: string) {
   const secret = process.env.MP_WEBHOOK_SECRET;
@@ -114,6 +201,12 @@ export async function webhook(req: Req, res: Res) {
     pay = await new Payment(client).get({ id: dataId });
   } catch {
     return res.status(200).json({ ignored: 'not-found' });
+  }
+
+  const special = parseSpecialReference(String(pay.external_reference || ''));
+  if (special) {
+    const result = await handleSpecialPayment(pay, dataId, special.orderId, special.planId);
+    return res.status(200).json({ ok: true, result });
   }
 
   const [profileId, planIdRaw, uid] = String(pay.external_reference || '').split('|');

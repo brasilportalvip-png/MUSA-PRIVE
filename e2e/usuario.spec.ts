@@ -178,3 +178,37 @@ test('@ui página de cidade fala de turnê e mudança de cidade grátis', async 
   await expect(page.getByRole('heading', { name: /GP, garotas de programa e acompanhantes de luxo em Campinas/i })).toBeVisible();
   await expect(page.getByText(/agenda de turnê/i).first()).toBeVisible();
 });
+
+test('@ui Plano Especial de tarot: aparece nos planos e na home, contrata igual aos outros planos', async ({ page }) => {
+  await page.goto('/?planos=1');
+  const card = page.getByTestId('special-plan');
+  await expect(card).toBeVisible();
+  await expect(card.getByRole('heading', { name: 'Magia do Tarot: o Reino Encantado das Cartas' })).toBeVisible();
+  await expect(card.getByText('Jogo com o Cigano')).toBeVisible();
+  await expect(card.getByText(/78 cartas/)).toBeVisible();
+  await expect(card.getByText('290,00', { exact: true })).toBeVisible();
+  await expect(card.getByTestId('special-plan-steps')).toContainText('até 3 dias');
+  const zap = card.getByTestId('special-plan-whatsapp');
+  await expect(zap).toHaveAttribute('href', /^https:\/\/wa\.me\/5522998579764\?text=/);
+  await expect(zap).toHaveAttribute('href', /COMPROVANTE/);
+  await expect(zap.locator('svg')).toBeVisible();
+  // Mesmo processo dos outros planos: sem login, abre o cadastro
+  await card.getByTestId('special-plan-buy').click();
+  await expect(page.getByRole('dialog', { name: /criar minha conta/i })).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByTestId('special-plan-banner')).toBeVisible();
+});
+
+test('@ui volta do Mercado Pago no plano de tarot: pede o comprovante no WhatsApp e avisa o prazo de 3 dias', async ({ page }) => {
+  await page.route('**/api/payments/special-order**', (r) => r.fulfill({ json: { orderId: 'esp_teste12345', planId: 'tarot-marselha', status: 'paid', paid: true, paymentId: '123456789' } }));
+  await page.goto('/?especial=esp_teste12345&pagamento=sucesso&payment_id=123456789');
+  const box = page.getByTestId('special-order-return');
+  await expect(box).toBeVisible();
+  await expect(box.getByText('Pagamento aprovado!', { exact: false })).toBeVisible();
+  await expect(box).toContainText('até 3 dias');
+  const zap = box.getByTestId('special-order-whatsapp');
+  const href = decodeURIComponent((await zap.getAttribute('href')) || '');
+  expect(href).toContain('wa.me/5522998579764');
+  expect(href).toContain('Pagamento Mercado Pago nº 123456789');
+  expect(href).toContain('Pedido no site: esp_teste12345');
+});

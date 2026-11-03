@@ -1,6 +1,7 @@
 import { Check, Zap, Gem, Crown, ArrowLeft, ArrowRight, Sparkles, ShieldCheck, Clock } from 'lucide-react';
 import { motion } from 'motion/react';
 import { PLANS, PLAN_ORDER, PlanId, TRIAL_DAYS } from '../constants';
+import SpecialTarotPlan from './SpecialTarotPlan';
 
 const LOOK: Record<PlanId, { icon: any; color: string; btn: string; card: string }> = {
   elite_seo: { icon: Crown, color: 'text-musa-gold', btn: 'bg-gold text-black', card: 'frame-gold shadow-2xl shadow-musa-gold/20 lg:scale-105' },
@@ -9,7 +10,7 @@ const LOOK: Record<PlanId, { icon: any; color: string; btn: string; card: string
   free: { icon: Sparkles, color: 'text-gray-200', btn: 'bg-white text-black', card: 'border border-white/10' },
 };
 
-export default function Pricing({ onSelect, onBack }: { onSelect: (planId: PlanId) => void; onBack: () => void }) {
+export default function Pricing({ onSelect, onSelectSpecial, onBack }: { onSelect: (planId: PlanId) => void; onSelectSpecial: (planId: string) => void; onBack: () => void }) {
   return (
     <div className="px-4 md:px-8 py-14 md:py-20 min-h-screen relative">
       <div className="max-w-7xl mx-auto mb-10">
@@ -60,6 +61,8 @@ export default function Pricing({ onSelect, onBack }: { onSelect: (planId: PlanI
           );
         })}
       </div>
+
+      <SpecialTarotPlan onBuy={onSelectSpecial} />
 
       <div className="max-w-4xl mx-auto mt-16 grid md:grid-cols-3 gap-4 text-sm">
         <Info icon={Clock} title="Prazo somado">Contratou antes de vencer? Os dias do plano entram por cima do que ainda resta.</Info>
