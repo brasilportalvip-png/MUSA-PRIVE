@@ -58,3 +58,14 @@ export function stripContacts(s: string): string {
     .replace(/\b\S+@\S+\.\S+\b/g, '');
 }
 
+
+/** Remove campos undefined (o Firestore recusa undefined) — mantém null, Timestamps e sentinelas. */
+export function stripUndefined<T>(v: T): T {
+  if (Array.isArray(v)) return v.filter((x) => x !== undefined).map((x) => stripUndefined(x)) as any;
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
+    const out: any = {};
+    for (const [k, x] of Object.entries(v as any)) if (x !== undefined) out[k] = stripUndefined(x);
+    return out;
+  }
+  return v;
+}

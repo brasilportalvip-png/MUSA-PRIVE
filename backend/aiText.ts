@@ -319,15 +319,16 @@ export function profilePath(p: { id: string; slug?: string }) {
 
 function toFeatured(p: SiteProfile): FeaturedProfile {
   const c = (p.citySlug && CITY_BY_SLUG[p.citySlug]) || null;
-  return {
+  const f: FeaturedProfile = {
     id: p.id,
     name: p.name,
-    age: p.age,
     path: profilePath(p),
     image: p.image || p.images?.[0] || '/og-image.jpg',
     where: [p.neighborhood, c ? `${c.name} - ${c.uf}` : p.city].filter(Boolean).join(', '),
-    headline: p.ai?.headline,
   };
+  if (p.age) f.age = p.age;
+  if (p.ai?.headline) f.headline = p.ai.headline;
+  return f;
 }
 
 /**

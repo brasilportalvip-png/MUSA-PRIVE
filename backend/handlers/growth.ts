@@ -7,7 +7,7 @@
  */
 import { getDb, FieldValue, Timestamp } from '../firebase.js';
 import { HttpError, Req, Res, readJsonBody, assertSameOrigin, getQuery, siteUrl } from '../http.js';
-import { requireUser, rateLimit, audit } from '../security.js';
+import { requireUser, rateLimit, audit, stripUndefined } from '../security.js';
 import { isProfilePublic, toMillis, slugify, normalizePlanId, DAY_MS } from '../../shared/plans.js';
 import { CITY_BY_SLUG } from '../../shared/cities.js';
 import { SITE_NAME } from '../../shared/site.js';
@@ -75,7 +75,7 @@ export async function enrichProfileAi(id: string, opts: { force?: boolean; timeo
     ai = fallbackProfileAi(p, now);
   }
   // Se a IA falhou, o hash fica vazio para a rotina diária tentar de novo
-  patch.ai = { ...ai, sourceHash: error ? '' : sourceHash, error: error || null };
+  patch.ai = stripUndefined({ ...ai, sourceHash: error ? '' : sourceHash, error: error || null });
   patch.aiUpdatedAt = FieldValue.serverTimestamp();
   await ref.update(patch);
   if (p.status === 'active') pingIndexNow([profileUrl({ id, slug: p.slug })]);
@@ -359,7 +359,7 @@ export async function generateDailyPost(opts: { force?: boolean; nowMs?: number;
     model,
     createdAt: now,
   };
-  await ref.set({ ...doc, error });
+  await ref.set(stripUndefined({ ...doc, error }));
   pingIndexNow([`${siteUrl()}/novidades/${slug}`, `${siteUrl()}/novidades`]);
   return { ok: true, date, slug, angle: plan.angle, source, error };
 }

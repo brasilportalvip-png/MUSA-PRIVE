@@ -228,3 +228,11 @@ test('IA: lê JSON mesmo com ```json e usa o stub nos testes', async () => {
   assert.deepEqual(r, { data: { ok: true }, model: 'stub' });
   setAiStub(null);
 });
+
+test('banco de dados: campos vazios (undefined) são removidos antes de gravar', async () => {
+  const { stripUndefined } = await import('../backend/sanitize');
+  const out: any = stripUndefined({ a: 1, b: undefined, c: [{ x: undefined, y: 2 }, undefined], d: { e: undefined, f: null } });
+  assert.deepEqual(out, { a: 1, c: [{ y: 2 }], d: { f: null } });
+  const plan = planDailyPost({ date: '2026-11-03', nowMs: NOW, profiles: [{ id: 'x1234567', name: 'Ana', citySlug: 'campinas-sp', planId: 'elite_seo' } as any], recent: [] });
+  for (const f of plan.featured) assert.ok(!Object.values(f).includes(undefined as any), 'destaque sem campo vazio');
+});
