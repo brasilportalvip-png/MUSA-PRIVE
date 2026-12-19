@@ -19,6 +19,7 @@ import {
   planDailyPost, buildPostPrompt, normalizePost, fallbackPost, postSlug, PostContent, PostPlan, SiteProfile, profilePath,
 } from '../aiText.js';
 import { pingIndexNow, profileUrl } from './seo.js';
+import { findPexelsCover, siteCover, type PostCover } from '../postImage.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{6,64}$/;
 
@@ -293,6 +294,35 @@ export interface StoredPost extends PostContent {
   source: 'ia' | 'modelo';
   model?: string | null;
   createdAt: number;
+  cover?: PostCover | null;
+}
+
+/** Capa do post: a do banco gratuito, ou a imagem padrão do site (todo post tem imagem). */
+export function postCover(post: Pick<StoredPost, 'cover' | 'focus' | 'title'>): PostCover {
+  return post.cover?.url ? post.cover : siteCover(siteUrl(), post.focus || post.title);
+}
+
+async function coverFor(post: { angle: string; focus: string; citySlug?: string | null; bairro?: string | null; category?: string | null }, used: Set<number>) {
+  const city = post.citySlug ? CITY_BY_SLUG[post.citySlug] : null;
+  return findPexelsCover({ angle: post.angle, focus: post.focus, cityName: city?.name || null, bairro: post.bairro, category: post.category }, used).catch(() => null);
+}
+
+/** Posts antigos sem capa ganham uma (até `limit` por rodada). */
+export async function backfillPostCovers(limit = 6, deadlineMs = Date.now() + 20_000) {
+  if (!process.env.PEXELS_API_KEY) return { skipped: 'sem PEXELS_API_KEY' };
+  const posts = await listPosts(60);
+  const used = new Set<number>(posts.map((p) => p.cover?.id).filter((x): x is number => typeof x === 'number'));
+  let done = 0;
+  for (const p of posts) {
+    if (done >= limit || Date.now() > deadlineMs) break;
+    if (p.cover?.provider === 'pexels') continue;
+    const cover = await coverFor(p, used);
+    if (!cover) continue;
+    used.add(cover.id!);
+    await getDb().collection('posts').doc(p.id).update({ cover });
+    done++;
+  }
+  return { done };
 }
 
 export async function listPosts(limit = 30): Promise<StoredPost[]> {
@@ -342,6 +372,8 @@ export async function generateDailyPost(opts: { force?: boolean; nowMs?: number;
   }
 
   const slug = postSlug(plan);
+  const recentUsed = new Set<number>((await listPosts(60).catch(() => [])).map((p) => p.cover?.id).filter((x): x is number => typeof x === 'number'));
+  const cover = await coverFor({ angle: plan.angle, focus: plan.focus, citySlug: plan.city?.slug || null, bairro: plan.bairro || null, category: plan.category || null }, recentUsed);
   const doc: Omit<StoredPost, 'id'> = {
     ...content,
     slug,
@@ -358,6 +390,7 @@ export async function generateDailyPost(opts: { force?: boolean; nowMs?: number;
     source,
     model,
     createdAt: now,
+    cover,
   };
   await ref.set(stripUndefined({ ...doc, error }));
   pingIndexNow([`${siteUrl()}/novidades/${slug}`, `${siteUrl()}/novidades`]);
@@ -368,6 +401,7 @@ export async function generateDailyPost(opts: { force?: boolean; nowMs?: number;
 export async function runGrowth(deadlineMs = Date.now() + 50_000) {
   const out: any = {};
   try { out.post = await generateDailyPost({ timeoutMs: Math.min(35_000, deadlineMs - Date.now() - 10_000) }); } catch (e: any) { out.post = { ok: false, error: e?.message }; }
+  try { out.covers = await backfillPostCovers(6, Math.min(deadlineMs, Date.now() + 15_000)); } catch (e: any) { out.covers = { error: e?.message }; }
   try { out.ai = await backfillProfileAi(10, deadlineMs); } catch (e: any) { out.ai = { error: e?.message }; }
   invalidateVitrine();
   return out;
@@ -378,7 +412,7 @@ export async function postsApi(req: Req, res: Res) {
   const posts = await listPosts(limit);
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=900');
   return res.status(200).json({
-    posts: posts.map((p) => ({ slug: p.slug, title: p.title, description: p.description, date: p.date, angle: p.angle, citySlug: p.citySlug, image: p.featured?.[0]?.image || null })),
+    posts: posts.map((p) => ({ slug: p.slug, title: p.title, description: p.description, date: p.date, angle: p.angle, citySlug: p.citySlug, image: postCover(p).url })),
   });
 }
 
@@ -389,7 +423,7 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '
 const ld = (o: object) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
 const dateBR = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
-const BLOG_CSS = `body{margin:0;background:#070707;color:#fff;font-family:Outfit,Arial,Helvetica,sans-serif;line-height:1.75}a{color:#d4af37}main{max-width:900px;margin:0 auto;padding:24px 18px 70px}header.t{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid rgba(212,175,55,.2);background:#0b0b0b;position:sticky;top:0;z-index:2}header.t img{height:44px}header.t nav a{color:#ddd;margin-left:14px;text-decoration:none;font-weight:700;font-size:13px}h1{font-family:Georgia,serif;font-size:clamp(28px,5vw,44px);line-height:1.15}h2{font-family:Georgia,serif;font-size:24px;margin-top:1.8em}p,li{color:#c9c1c4}.crumbs{font-size:12px;color:#888}.crumbs a{color:#aaa}.meta{font-size:12px;color:#999}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin:16px 0}.card{display:block;border-radius:16px;overflow:hidden;border:1px solid rgba(212,175,55,.35);text-decoration:none;color:#fff;background:#141012}.card img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}.card span{display:block;padding:8px 10px;font-size:13px}.card small{color:#bbb;display:block}.btn{display:inline-block;margin:6px 6px 6px 0;padding:13px 22px;border-radius:999px;background:linear-gradient(135deg,#e0102f,#ff1493);color:#fff!important;text-decoration:none;font-weight:900;font-size:13px;text-transform:uppercase}.btn.g{background:linear-gradient(135deg,#a8790f,#f5d77a,#d4af37);color:#000!important}details{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:12px 16px;margin:8px 0}summary{cursor:pointer;font-weight:700;color:#fff}.list a{display:block;padding:14px 16px;margin:10px 0;border-radius:16px;border:1px solid rgba(255,255,255,.1);text-decoration:none;color:#fff;background:#120e10}.list small{color:#999;display:block}.tags{color:#888;font-size:12px}footer{text-align:center;color:#777;font-size:12px;padding:24px}`;
+const BLOG_CSS = `body{margin:0;background:#070707;color:#fff;font-family:Outfit,Arial,Helvetica,sans-serif;line-height:1.75}a{color:#d4af37}main{max-width:900px;margin:0 auto;padding:24px 18px 70px}header.t{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid rgba(212,175,55,.2);background:#0b0b0b;position:sticky;top:0;z-index:2}header.t img{height:44px}header.t nav a{color:#ddd;margin-left:14px;text-decoration:none;font-weight:700;font-size:13px}h1{font-family:Georgia,serif;font-size:clamp(28px,5vw,44px);line-height:1.15}h2{font-family:Georgia,serif;font-size:24px;margin-top:1.8em}p,li{color:#c9c1c4}.crumbs{font-size:12px;color:#888}.crumbs a{color:#aaa}.meta{font-size:12px;color:#999}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin:16px 0}.card{display:block;border-radius:16px;overflow:hidden;border:1px solid rgba(212,175,55,.35);text-decoration:none;color:#fff;background:#141012}.card img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}.card span{display:block;padding:8px 10px;font-size:13px}.card small{color:#bbb;display:block}.btn{display:inline-block;margin:6px 6px 6px 0;padding:13px 22px;border-radius:999px;background:linear-gradient(135deg,#e0102f,#ff1493);color:#fff!important;text-decoration:none;font-weight:900;font-size:13px;text-transform:uppercase}.btn.g{background:linear-gradient(135deg,#a8790f,#f5d77a,#d4af37);color:#000!important}details{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:12px 16px;margin:8px 0}summary{cursor:pointer;font-weight:700;color:#fff}.list a{display:block;padding:14px 16px;margin:10px 0;border-radius:16px;border:1px solid rgba(255,255,255,.1);text-decoration:none;color:#fff;background:#120e10}.list small{color:#999;display:block}.tags{color:#888;font-size:12px}footer{text-align:center;color:#777;font-size:12px;padding:24px}.cover{margin:16px 0 20px}.cover img{width:100%;height:auto;aspect-ratio:1200/627;object-fit:cover;border-radius:18px;display:block;border:1px solid rgba(212,175,55,.25)}.cover figcaption{font-size:11px;color:#888;margin-top:6px}.list a.post{display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:center}.list a.post img{width:120px;height:72px;object-fit:cover;border-radius:10px}`;
 
 function page(head: string, body: string) {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="rating" content="adult"><meta name="theme-color" content="#070707"><link rel="icon" href="/favicon.ico"><link rel="manifest" href="/manifest.webmanifest">${head}<style>${BLOG_CSS}</style></head><body><header class="t"><a href="/" aria-label="${SITE_NAME}"><img src="/brand/logo-sm.webp" alt="${SITE_NAME}" width="118" height="44"></a><nav><a href="/">Vitrine</a><a href="/acompanhantes">Cidades</a><a href="/novidades">Novidades</a><a href="/anuncie">Anunciar grátis</a></nav></header><main>${body}</main><footer>© ${new Date().getFullYear()} ${SITE_NAME} — conteúdo exclusivo para maiores de 18 anos. <a href="/termos-de-uso">Termos</a> · <a href="/politica-de-privacidade">Privacidade</a></footer></body></html>`;
@@ -399,7 +433,8 @@ export function renderPostHtml(post: StoredPost): string {
   const base = siteUrl();
   const url = `${base}/novidades/${post.slug}`;
   const city = post.citySlug ? CITY_BY_SLUG[post.citySlug] : null;
-  const image = post.featured?.[0]?.image || `${base}/og-image.jpg`;
+  const cover = postCover(post);
+  const image = cover.url;
   const head = [
     `<title>${esc(post.title.length <= 46 ? `${post.title} | ${SITE_NAME}` : post.title)}</title>`,
     `<meta name="description" content="${esc(post.description)}">`,
@@ -407,9 +442,9 @@ export function renderPostHtml(post: StoredPost): string {
     `<meta name="robots" content="index, follow, max-image-preview:large">`,
     `<meta name="keywords" content="${esc((post.keywords || []).join(', '))}">`,
     `<meta property="og:type" content="article"><meta property="og:site_name" content="${SITE_NAME}"><meta property="og:locale" content="pt_BR">`,
-    `<meta property="og:title" content="${esc(post.title)}"><meta property="og:description" content="${esc(post.description)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(image)}">`,
-    `<meta name="twitter:card" content="summary_large_image">`,
-    ld({ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.title, description: post.description, datePublished: post.date, dateModified: post.date, image, url, inLanguage: 'pt-BR', keywords: (post.keywords || []).join(', '), author: { '@type': 'Organization', name: SITE_NAME, url: base }, publisher: { '@type': 'Organization', name: SITE_NAME, logo: { '@type': 'ImageObject', url: `${base}/brand/logo-sm.webp` } }, mainEntityOfPage: url }),
+    `<meta property="og:title" content="${esc(post.title)}"><meta property="og:description" content="${esc(post.description)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(image)}"><meta property="og:image:width" content="${cover.width}"><meta property="og:image:height" content="${cover.height}"><meta property="og:image:alt" content="${esc(cover.alt)}">`,
+    `<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(image)}">`,
+    ld({ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.title, description: post.description, datePublished: post.date, dateModified: post.date, image: { '@type': 'ImageObject', url: image, width: cover.width, height: cover.height, caption: cover.alt }, url, inLanguage: 'pt-BR', keywords: (post.keywords || []).join(', '), author: { '@type': 'Organization', name: SITE_NAME, url: base }, publisher: { '@type': 'Organization', name: SITE_NAME, logo: { '@type': 'ImageObject', url: `${base}/brand/logo-sm.webp` } }, mainEntityOfPage: url }),
     ld({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: (post.faq || []).map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }),
     ld({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Início', item: `${base}/` }, { '@type': 'ListItem', position: 2, name: 'Novidades', item: `${base}/novidades` }, { '@type': 'ListItem', position: 3, name: post.title, item: url }] }),
   ].join('');
@@ -426,6 +461,7 @@ export function renderPostHtml(post: StoredPost): string {
   const body = `<div class="crumbs"><a href="/">Início</a> › <a href="/novidades">Novidades</a> › ${esc(post.title)}</div>
 <h1>${esc(post.h1 || post.title)}</h1>
 <p class="meta">Publicado em ${dateBR(post.date)} · Musa Privé</p>
+<figure class="cover"><img src="${esc(image)}" alt="${esc(cover.alt)}" width="${cover.width}" height="${cover.height}" loading="eager" fetchpriority="high">${cover.provider === 'pexels' ? `<figcaption>Foto: <a href="${esc(cover.creditUrl)}" rel="nofollow noopener" target="_blank">${esc(cover.credit)}</a> no <a href="${esc(cover.sourceUrl)}" rel="nofollow noopener" target="_blank">Pexels</a></figcaption>` : ''}</figure>
 <p><strong>${esc(post.intro)}</strong></p>
 ${featured}
 ${sections}
@@ -459,14 +495,14 @@ export async function renderBlog(req: Req, res: Res) {
   const posts = await listPosts(30).catch(() => []);
   const title = 'Novidades da Musa: acompanhantes por cidade | Musa Privé';
   const description = 'Novidades da Musa Privé todos os dias: acompanhantes por cidade e bairro, musas Elite em destaque, agenda de turnê e como anunciar grátis.';
-  const head = `<title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${base}/novidades"><meta name="robots" content="index, follow"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${base}/novidades"><meta property="og:image" content="${base}/og-image.jpg">${ld({ '@context': 'https://schema.org', '@type': 'Blog', name: 'Novidades da Musa', url: `${base}/novidades`, blogPost: posts.slice(0, 10).map((p) => ({ '@type': 'BlogPosting', headline: p.title, datePublished: p.date, url: `${base}/novidades/${p.slug}` })) })}`;
-  const body = `<div class="crumbs"><a href="/">Início</a> › Novidades</div><h1>Novidades da Musa</h1><p>Todos os dias um post novo: acompanhantes por cidade e bairro, musas Elite em destaque, agenda de turnê e dicas para anunciar grátis.</p><div class="list">${posts.map((p) => `<a href="/novidades/${esc(p.slug)}"><strong>${esc(p.title)}</strong><small>${dateBR(p.date)} · ${esc(p.description)}</small></a>`).join('') || '<p>As primeiras novidades chegam em breve.</p>'}</div><p><a class="btn g" href="/#vitrine">Ver a vitrine</a><a class="btn" href="/?anunciar=1">Anunciar grátis</a></p>`;
+  const head = `<title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${base}/novidades"><meta name="robots" content="index, follow"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${base}/novidades"><meta property="og:image" content="${base}/og-image.jpg">${ld({ '@context': 'https://schema.org', '@type': 'Blog', name: 'Novidades da Musa', url: `${base}/novidades`, blogPost: posts.slice(0, 10).map((p) => ({ '@type': 'BlogPosting', headline: p.title, datePublished: p.date, image: postCover(p).url, url: `${base}/novidades/${p.slug}` })) })}`;
+  const body = `<div class="crumbs"><a href="/">Início</a> › Novidades</div><h1>Novidades da Musa</h1><p>Todos os dias um post novo: acompanhantes por cidade e bairro, musas Elite em destaque, agenda de turnê e dicas para anunciar grátis.</p><div class="list">${posts.map((p) => { const c = postCover(p); return `<a class="post" href="/novidades/${esc(p.slug)}"><img src="${esc(c.url)}" alt="${esc(c.alt)}" width="120" height="72" loading="lazy"><span><strong>${esc(p.title)}</strong><small>${dateBR(p.date)} · ${esc(p.description)}</small></span></a>`; }).join('') || '<p>As primeiras novidades chegam em breve.</p>'}</div><p><a class="btn g" href="/#vitrine">Ver a vitrine</a><a class="btn" href="/?anunciar=1">Anunciar grátis</a></p>`;
   res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=3600');
   return res.status(200).send(page(head, body));
 }
 
 /** URLs dos posts para o sitemap. */
-export async function postUrls(): Promise<{ loc: string; lastmod: string }[]> {
+export async function postUrls(): Promise<{ loc: string; lastmod: string; image?: { url: string; title: string } }[]> {
   const posts = await listPosts(400).catch(() => []);
-  return [{ loc: `${siteUrl()}/novidades`, lastmod: posts[0]?.date || todayBR(Date.now()) }, ...posts.map((p) => ({ loc: `${siteUrl()}/novidades/${p.slug}`, lastmod: p.date }))];
+  return [{ loc: `${siteUrl()}/novidades`, lastmod: posts[0]?.date || todayBR(Date.now()) }, ...posts.map((p) => ({ loc: `${siteUrl()}/novidades/${p.slug}`, lastmod: p.date, image: { url: postCover(p).url, title: p.title } }))];
 }

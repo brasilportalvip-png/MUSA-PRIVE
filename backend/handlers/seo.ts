@@ -65,7 +65,7 @@ export async function sitemapProfiles(_req: Req, res: Res) {
   let posts = '';
   try {
     const { postUrls } = await import('./growth.js');
-    posts = (await postUrls()).map((u) => `<url><loc>${esc(u.loc)}</loc><lastmod>${u.lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>`).join('');
+    posts = (await postUrls()).map((u) => `<url><loc>${esc(u.loc)}</loc><lastmod>${u.lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority>${u.image ? `<image:image><image:loc>${esc(u.image.url)}</image:loc><image:title>${esc(u.image.title)}</image:title></image:image>` : ''}</url>`).join('');
   } catch (e) { console.warn('[sitemap posts]', e); }
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=3600');
