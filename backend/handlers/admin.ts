@@ -34,7 +34,7 @@ export async function adminAction(req: Req, res: Res) {
       const next = days > 0 ? extendExpiry(cur, now, days) : cur + days * DAY_MS;
       await profRef!.update({
         expiresAt: Timestamp.fromMillis(next),
-        status: next > now && p.status === 'expired' ? 'active' : p.status,
+        status: next > now && (p.status === 'expired' || p.status === 'pending_payment') ? 'active' : p.status,
         expiredAt: next > now ? null : p.expiredAt ?? null,
         updatedAt: FieldValue.serverTimestamp(),
       });

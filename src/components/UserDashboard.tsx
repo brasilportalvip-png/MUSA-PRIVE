@@ -11,7 +11,7 @@ import { api } from '../lib/api';
 import { useServerNow } from '../lib/serverTime';
 import Countdown from './Countdown';
 import GrowthPanel from './GrowthPanel';
-import { PLANS, PAID_PLANS, PlanId, normalizePlanId, toMillis, DEFAULT_GRACE_HOURS, formatDateTimeBR, SUPPORT_WHATSAPP_LINK, TRIAL_DAYS } from '../constants';
+import { PLANS, PAID_PLANS, PlanId, normalizePlanId, toMillis, formatDateTimeBR, SUPPORT_WHATSAPP_LINK, TRIAL_DAYS } from '../constants';
 
 interface Props {
   onClose: () => void;
@@ -177,10 +177,8 @@ export default function UserDashboard({ onClose, onEditProfile, onShowCreateAd, 
                 const planId = normalizePlanId(ad.planId || ad.planType);
                 const Icon = PLAN_ICON[planId];
                 const exp = toMillis(ad.expiresAt);
-                const expiredAt = toMillis(ad.expiredAt) ?? exp;
                 const status: string = ad.status || 'active';
                 const isExpired = status === 'expired' || (exp != null && exp <= now && status === 'active');
-                const deleteAt = isExpired && expiredAt ? expiredAt + DEFAULT_GRACE_HOURS * 3600000 : null;
                 const totalDays = planId === 'free' ? TRIAL_DAYS : PLANS[planId].days;
                 return (
                   <motion.div key={ad.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="grid lg:grid-cols-[320px_1fr] gap-6">
@@ -227,8 +225,7 @@ export default function UserDashboard({ onClose, onEditProfile, onShowCreateAd, 
                         {status === 'suspended' && <Alert tone="red">Anúncio suspenso pela moderação{ad.suspendedReason ? ` (${ad.suspendedReason})` : ''}. Fale com o suporte.</Alert>}
                         {isExpired && (
                           <Alert tone="red">
-                            Seu prazo terminou e o anúncio está fora do ar. Contrate um plano para voltar ao topo
-                            {deleteAt ? <> — caso contrário, ele será <strong>excluído em {formatDateTimeBR(deleteAt)}</strong></> : null}.
+                            Seu prazo terminou e o anúncio está fora do ar, mas continua guardado com as fotos. Contrate um plano para ele voltar ao ar.
                           </Alert>
                         )}
                         {!isExpired && status === 'active' && exp && exp - now < 3 * 86400000 && (

@@ -22,7 +22,7 @@ export interface PlanDef {
 }
 
 export const TRIAL_DAYS = 45;
-/** Horas de carência após o vencimento antes da exclusão definitiva (anúncio fica oculto). */
+/** (Antigo) horas de carência. Hoje o anúncio vencido só fica escondido, nunca é apagado sozinho. */
 export const DEFAULT_GRACE_HOURS = 72;
 export const TIMEZONE = 'America/Sao_Paulo';
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -91,7 +91,7 @@ export const PLANS: Record<PlanId, PlanDef> = {
       '1 anúncio ativo por conta',
       'WhatsApp e fotos liberados',
       'Aparece nas buscas normais',
-      'Ao vencer: contrate um plano ou o perfil é excluído',
+      'Ao vencer: o anúncio sai do ar até você contratar um plano (fotos ficam guardadas)',
     ],
   },
 };

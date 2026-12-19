@@ -15,7 +15,7 @@ export const HOME_FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'O que acontece quando os 45 dias grátis terminam?',
-    a: 'O anúncio sai do ar automaticamente. A anunciante tem um curto período de carência para contratar um plano; se não contratar, o perfil é excluído de forma definitiva, junto com as fotos.',
+    a: 'O anúncio sai do ar automaticamente e fica guardado, com as fotos. Quando a anunciante contrata um plano, ele volta ao ar do mesmo jeito, sem precisar cadastrar de novo.',
   },
   {
     q: 'Qual a diferença entre os planos Elite SEO, VIP e Turbo?',

@@ -315,7 +315,7 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
               </label>
               <label className="flex items-start gap-3 text-sm text-gray-300 cursor-pointer">
                 <input type="checkbox" checked={termsOk} onChange={(e) => setTermsOk(e.target.checked)} className="mt-1 w-4 h-4 accent-[#D4AF37]" />
-                <span>Li e aceito os <a href="/termos-de-uso" target="_blank" className="text-musa-gold underline">Termos de Uso</a>. Entendo que o teste grátis vale <strong>{TRIAL_DAYS} dias, uma única vez</strong>, e que ao vencer sem plano o anúncio é excluído.</span>
+                <span>Li e aceito os <a href="/termos-de-uso" target="_blank" className="text-musa-gold underline">Termos de Uso</a>. Entendo que o teste grátis vale <strong>{TRIAL_DAYS} dias, uma única vez</strong>, e que ao vencer o anúncio sai do ar até eu contratar um plano.</span>
               </label>
               {TURNSTILE_SITE_KEY && <Turnstile siteKey={TURNSTILE_SITE_KEY} onToken={setTurnstileToken} />}
               <p className="text-[11px] text-gray-500 flex gap-2"><ShieldCheck size={14} className="text-musa-gold shrink-0" /> Anúncios passam por moderação. Conteúdo com menores, exploração, drogas, violência ou pedidos de pagamento antecipado é removido e a conta é banida.</p>
