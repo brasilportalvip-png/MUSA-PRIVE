@@ -19,7 +19,8 @@ import {
   planDailyPost, buildPostPrompt, normalizePost, fallbackPost, postSlug, PostContent, PostPlan, SiteProfile, profilePath,
 } from '../aiText.js';
 import { pingIndexNow, profileUrl } from './seo.js';
-import { findPexelsCover, siteCover, type PostCover } from '../postImage.js';
+import { findPexelsCover, findPixabayCover, siteCover, type PostCover } from '../postImage.js';
+import { storePublicImage } from './upload.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{6,64}$/;
 
@@ -302,23 +303,31 @@ export function postCover(post: Pick<StoredPost, 'cover' | 'focus' | 'title'>): 
   return post.cover?.url ? post.cover : siteCover(siteUrl(), post.focus || post.title);
 }
 
-async function coverFor(post: { angle: string; focus: string; citySlug?: string | null; bairro?: string | null; category?: string | null }, used: Set<number>) {
+const coverKey = (c?: PostCover | null) => (c?.id != null && c.provider !== 'site' ? `${c.provider}:${c.id}` : null);
+const usedCovers = (posts: StoredPost[]) => new Set<string>(posts.map((p) => coverKey(p.cover)).filter((x): x is string => !!x));
+const hasCoverSource = () => !!(process.env.PIXABAY_API_KEY || process.env.PEXELS_API_KEY);
+
+async function coverFor(post: { angle: string; focus: string; citySlug?: string | null; bairro?: string | null; category?: string | null }, used: Set<string>) {
   const city = post.citySlug ? CITY_BY_SLUG[post.citySlug] : null;
-  return findPexelsCover({ angle: post.angle, focus: post.focus, cityName: city?.name || null, bairro: post.bairro, category: post.category }, used).catch(() => null);
+  const input = { angle: post.angle, focus: post.focus, cityName: city?.name || null, bairro: post.bairro, category: post.category };
+  const pix = await findPixabayCover(input, used, { store: (buf, type, name) => storePublicImage(buf, type, `posts/capas/${name}`) }).catch(() => null);
+  if (pix) return pix;
+  const pexelsUsed = new Set<number | string>([...used].filter((k) => k.startsWith('pexels:')).map((k) => Number(k.slice(7))));
+  return findPexelsCover(input, pexelsUsed).catch(() => null);
 }
 
 /** Posts antigos sem capa ganham uma (até `limit` por rodada). */
 export async function backfillPostCovers(limit = 6, deadlineMs = Date.now() + 20_000) {
-  if (!process.env.PEXELS_API_KEY) return { skipped: 'sem PEXELS_API_KEY' };
+  if (!hasCoverSource()) return { skipped: 'sem PIXABAY_API_KEY' };
   const posts = await listPosts(60);
-  const used = new Set<number>(posts.map((p) => p.cover?.id).filter((x): x is number => typeof x === 'number'));
+  const used = usedCovers(posts);
   let done = 0;
   for (const p of posts) {
     if (done >= limit || Date.now() > deadlineMs) break;
-    if (p.cover?.provider === 'pexels') continue;
+    if (p.cover && p.cover.provider !== 'site') continue;
     const cover = await coverFor(p, used);
     if (!cover) continue;
-    used.add(cover.id!);
+    used.add(coverKey(cover)!);
     await getDb().collection('posts').doc(p.id).update({ cover });
     done++;
   }
@@ -372,7 +381,7 @@ export async function generateDailyPost(opts: { force?: boolean; nowMs?: number;
   }
 
   const slug = postSlug(plan);
-  const recentUsed = new Set<number>((await listPosts(60).catch(() => [])).map((p) => p.cover?.id).filter((x): x is number => typeof x === 'number'));
+  const recentUsed = usedCovers(await listPosts(60).catch(() => []));
   const cover = await coverFor({ angle: plan.angle, focus: plan.focus, citySlug: plan.city?.slug || null, bairro: plan.bairro || null, category: plan.category || null }, recentUsed);
   const doc: Omit<StoredPost, 'id'> = {
     ...content,
@@ -461,7 +470,7 @@ export function renderPostHtml(post: StoredPost): string {
   const body = `<div class="crumbs"><a href="/">Início</a> › <a href="/novidades">Novidades</a> › ${esc(post.title)}</div>
 <h1>${esc(post.h1 || post.title)}</h1>
 <p class="meta">Publicado em ${dateBR(post.date)} · Musa Privé</p>
-<figure class="cover"><img src="${esc(image)}" alt="${esc(cover.alt)}" width="${cover.width}" height="${cover.height}" loading="eager" fetchpriority="high">${cover.provider === 'pexels' ? `<figcaption>Foto: <a href="${esc(cover.creditUrl)}" rel="nofollow noopener" target="_blank">${esc(cover.credit)}</a> no <a href="${esc(cover.sourceUrl)}" rel="nofollow noopener" target="_blank">Pexels</a></figcaption>` : ''}</figure>
+<figure class="cover"><img src="${esc(image)}" alt="${esc(cover.alt)}" width="${cover.width}" height="${cover.height}" loading="eager" fetchpriority="high">${cover.provider !== 'site' ? `<figcaption>Foto: <a href="${esc(cover.creditUrl)}" rel="nofollow noopener" target="_blank">${esc(cover.credit)}</a> no <a href="${esc(cover.sourceUrl)}" rel="nofollow noopener" target="_blank">${cover.provider === 'pixabay' ? 'Pixabay' : 'Pexels'}</a></figcaption>` : ''}</figure>
 <p><strong>${esc(post.intro)}</strong></p>
 ${featured}
 ${sections}

@@ -47,6 +47,19 @@ export async function signUpload(req: Req, res: Res) {
   });
 }
 
+/** Guarda uma imagem do próprio site (ex.: capa dos posts) no Firebase Storage e devolve o link público. */
+export async function storePublicImage(data: Buffer, contentType: string, path: string): Promise<string> {
+  const bucketName = defaultBucket(process.env.FIREBASE_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT, process.env.FIREBASE_STORAGE_BUCKET);
+  if (!bucketName) throw new Error('Storage não configurado');
+  const token = crypto.randomUUID();
+  await getAdmin().storage().bucket(bucketName).file(path).save(data, {
+    resumable: false,
+    contentType,
+    metadata: { cacheControl: 'public, max-age=31536000', metadata: { firebaseStorageDownloadTokens: token } },
+  });
+  return `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
+}
+
 /** Remove fotos/vídeos (Firebase Storage e Cloudinary antigo) quando o anúncio é excluído. */
 export async function deleteProfileMedia(p: any) {
   const bucketName = defaultBucket(process.env.FIREBASE_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT, process.env.FIREBASE_STORAGE_BUCKET);
