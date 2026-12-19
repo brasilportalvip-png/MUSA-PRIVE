@@ -65,6 +65,7 @@ export default function App() {
   const [editing, setEditing] = useState<any>(null);
   const [showDash, setShowDash] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
+  const [editFromAdmin, setEditFromAdmin] = useState(false);
   const [intent, setIntent] = useState<Intent>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
@@ -446,8 +447,12 @@ export default function App() {
         isOpen={showCreate}
         initialData={editing}
         editId={editing?.id}
-        onClose={() => { setShowCreate(false); setEditing(null); }}
-        onComplete={(r) => { setShowCreate(false); setEditing(null); notify(r.message || 'Anúncio salvo com sucesso!'); setShowDash(true); }}
+        onClose={() => { setShowCreate(false); setEditing(null); if (editFromAdmin) { setEditFromAdmin(false); setShowAdmin(true); } }}
+        onComplete={(r) => {
+          setShowCreate(false); setEditing(null); notify(r.message || 'Anúncio salvo com sucesso!');
+          // Edição feita pelo admin volta para o painel admin; a da anunciante, para o painel dela
+          if (editFromAdmin) { setEditFromAdmin(false); setShowAdmin(true); } else setShowDash(true);
+        }}
       />
       {showDash && user && (
         <UserDashboard
@@ -457,7 +462,8 @@ export default function App() {
           onOpenProfile={(p) => openProfile(p)}
         />
       )}
-      {showAdmin && isAdmin && <AdminDashboard onClose={() => setShowAdmin(false)} onOpenProfile={(p) => openProfile(p)} />}
+      {showAdmin && isAdmin && <AdminDashboard onClose={() => setShowAdmin(false)} onOpenProfile={(p) => openProfile(p)}
+        onEditProfile={(p) => { setEditing(p); setEditFromAdmin(true); setShowAdmin(false); setShowCreate(true); }} />}
 
       <CtaPopup messages={ctaMessages} paused={anyModal} />
       {!anyModal && <InstallAppBanner />}

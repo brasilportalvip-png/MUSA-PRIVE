@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot, query, orderBy, limit } from 'firebase/firestore';
 import {
   X, RefreshCw, Search, Crown, Gem, Zap, Sparkles, Flag, BadgeCheck, Ban, Trash2, PauseCircle, PlayCircle,
-  Plus, Minus, Loader2, DollarSign, Users, AlertTriangle, Clock, Send, ScrollText, LayoutGrid, Wand2, Newspaper,
+  Plus, Minus, Loader2, DollarSign, Users, AlertTriangle, Clock, Send, ScrollText, LayoutGrid, Wand2, Newspaper, Edit2,
 } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { api } from '../lib/api';
@@ -13,7 +13,7 @@ import { PLANS, PLAN_ORDER, PlanId, normalizePlanId, toMillis, formatDateTimeBR 
 
 const PLAN_ICON: Record<PlanId, any> = { elite_seo: Crown, vip: Gem, turbo: Zap, free: Sparkles };
 
-export default function AdminDashboard({ onClose, onOpenProfile }: { onClose: () => void; onOpenProfile: (p: any) => void }) {
+export default function AdminDashboard({ onClose, onOpenProfile, onEditProfile }: { onClose: () => void; onOpenProfile: (p: any) => void; onEditProfile?: (p: any) => void }) {
   const now = useServerNow();
   const [tab, setTab] = useState<'anuncios' | 'denuncias' | 'pagamentos' | 'auditoria'>('anuncios');
   const [profiles, setProfiles] = useState<any[]>([]);
@@ -150,6 +150,9 @@ export default function AdminDashboard({ onClose, onOpenProfile }: { onClose: ()
                       <p className="text-gray-500 mt-1">{exp ? formatDateTimeBR(exp) : 'sem prazo (será migrado)'}</p>
                     </div>
                     <div className="flex flex-wrap gap-1.5 justify-end">
+                      {onEditProfile && (
+                        <button type="button" onClick={() => onEditProfile(p)} title="Editar anúncio (fotos, textos, dados)" className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-musa-gold text-black text-xs font-black"><Edit2 size={13} /> Editar</button>
+                      )}
                       <select defaultValue="" onChange={(e) => { if (e.target.value) act('setPlan', { profileId: p.id, planId: e.target.value }); e.target.value = ''; }} className="bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-xs">
                         <option value="">Plano…</option>
                         {PLAN_ORDER.map((x) => <option key={x} value={x}>{PLANS[x].short}</option>)}
