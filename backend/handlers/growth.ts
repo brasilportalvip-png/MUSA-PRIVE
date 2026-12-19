@@ -19,7 +19,7 @@ import {
   planDailyPost, buildPostPrompt, normalizePost, fallbackPost, postSlug, PostContent, PostPlan, SiteProfile, profilePath,
 } from '../aiText.js';
 import { pingIndexNow, profileUrl } from './seo.js';
-import { findPexelsCover, findPixabayCover, siteCover, type PostCover } from '../postImage.js';
+import { findPexelsCover, findPixabayCover, hasPeople, siteCover, type PostCover } from '../postImage.js';
 import { storePublicImage } from './upload.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{6,64}$/;
@@ -300,7 +300,8 @@ export interface StoredPost extends PostContent {
 
 /** Capa do post: a do banco gratuito, ou a imagem padrão do site (todo post tem imagem). */
 export function postCover(post: Pick<StoredPost, 'cover' | 'focus' | 'title'>): PostCover {
-  return post.cover?.url ? post.cover : siteCover(siteUrl(), post.focus || post.title);
+  const c = post.cover;
+  return c?.url && !hasPeople(`${c.alt || ''} ${c.creditUrl || ''}`) ? c : siteCover(siteUrl(), post.focus || post.title);
 }
 
 const coverKey = (c?: PostCover | null) => (c?.id != null && c.provider !== 'site' ? `${c.provider}:${c.id}` : null);
@@ -325,12 +326,13 @@ export async function backfillPostCovers(limit = 6, deadlineMs = Date.now() + 20
   let done = 0;
   for (const p of posts) {
     if (done >= limit || Date.now() > deadlineMs) break;
-    if (p.cover && p.cover.provider !== 'site') continue;
+    if (p.cover && p.cover.provider !== 'site' && !hasPeople(`${p.cover.alt} ${p.cover.creditUrl || ''}`)) continue;
     const cover = await coverFor(p, used, notes);
     if (!cover) break; // mesmo motivo para todos: não insiste
     used.add(coverKey(cover)!);
     await getDb().collection('posts').doc(p.id).update({ cover });
     done++;
+    await new Promise((r) => setTimeout(r, 1500)); // respeita o limite de downloads do Pixabay
   }
   return { done, notes };
 }
