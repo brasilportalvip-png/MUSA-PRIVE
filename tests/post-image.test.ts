@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { coverQueries, findPexelsCover, siteCover } from '../backend/postImage';
+import { coverQueries, findPexelsCover, findPixabayCover, siteCover } from '../backend/postImage';
 import { renderPostHtml } from '../backend/handlers/growth';
 
 const photo = (id: number, extra: any = {}) => ({
@@ -58,4 +58,36 @@ test('todo post tem imagem: capa do Pexels com crédito, ou a imagem padrão do 
   assert.match(without, /<figure class="cover"><img src="[^"]*\/og-image\.jpg" alt="Acompanhantes em Palmas — Musa Privé" width="1200" height="630"/);
   assert.doesNotMatch(without, /Pexels/);
   assert.equal(siteCover('https://x', 'f').provider, 'site');
+});
+
+test('Pixabay: busca segura, baixa a foto e guarda no Storage do site (sem link direto do Pixabay)', async () => {
+  const calls: string[] = []; const stored: Array<[number, string, string]> = [];
+  const hit = (id: number, extra: any = {}) => ({ id, tags: 'cidade, noite, luzes', user: 'joao', pageURL: `https://pixabay.com/photos/x-${id}/`, largeImageURL: `https://pixabay.com/get/${id}.jpg`, imageWidth: 4000, imageHeight: 2667, ...extra });
+  const fetcher = (async (url: string) => {
+    calls.push(url);
+    if (url.startsWith('https://pixabay.com/api/')) {
+      const q = new URL(url).searchParams;
+      assert.equal(q.get('safesearch'), 'true');
+      assert.equal(q.get('key'), 'pk');
+      return new Response(JSON.stringify({ hits: q.get('q') === 'Palmas noite' ? [hit(5), hit(6), hit(7, { largeImageURL: 'https://evil.example/x.jpg' })] : [] }), { status: 200 });
+    }
+    if (url === 'https://pixabay.com/get/6.jpg') return new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { 'content-type': 'image/jpeg' } });
+    return new Response('x', { status: 404 });
+  }) as unknown as typeof fetch;
+  const store = async (data: Buffer, type: string, name: string) => { stored.push([data.length, type, name]); return `https://firebasestorage.googleapis.com/v0/b/b/o/posts%2Fcapas%2F${name}?alt=media&token=t`; };
+  const cover = await findPixabayCover({ angle: 'cidade', focus: 'Acompanhantes em Palmas', cityName: 'Palmas' }, new Set(['pixabay:5']), { key: 'pk', fetcher, store });
+  assert.equal(cover?.provider, 'pixabay');
+  assert.equal(cover?.id, 6);
+  assert.deepEqual(stored, [[3, 'image/jpeg', 'pixabay-6.jpg']]);
+  assert.match(cover!.url, /^https:\/\/firebasestorage\.googleapis\.com\//);
+  assert.equal(cover?.width, 1280); assert.equal(cover?.height, 853);
+  assert.match(cover!.alt, /^Acompanhantes em Palmas — cidade, noite, luzes/);
+  assert.equal(cover?.creditUrl, 'https://pixabay.com/photos/x-6/');
+  assert.ok(!calls.includes('https://pixabay.com/get/5.jpg')); // já usada
+  assert.equal(await findPixabayCover({ angle: 'cidade', focus: 'f' }, new Set(), { key: '', fetcher, store }), null);
+});
+
+test('post com capa do Pixabay mostra o crédito do Pixabay', () => {
+  const html = renderPostHtml({ ...basePost, cover: { url: 'https://firebasestorage.googleapis.com/v0/b/b/o/posts%2Fcapas%2Fpixabay-6.jpg?alt=media', width: 1280, height: 853, alt: 'a', provider: 'pixabay', id: 6, credit: 'joao', creditUrl: 'https://pixabay.com/photos/x-6/', sourceUrl: 'https://pixabay.com' } });
+  assert.match(html, /Foto: <a href="https:\/\/pixabay\.com\/photos\/x-6\/"[^>]*>joao<\/a> no <a href="https:\/\/pixabay\.com"[^>]*>Pixabay<\/a>/);
 });

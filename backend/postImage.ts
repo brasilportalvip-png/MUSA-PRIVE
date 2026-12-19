@@ -1,14 +1,15 @@
 /**
  * Imagem de capa obrigatória dos posts diários ("Novidades da Musa").
- * Fonte: banco gratuito do Pexels (uso comercial livre). Busca só paisagens, cidades e ambientes,
- * nunca pessoas. Sem chave ou sem resultado, o post usa a imagem padrão do site (nunca fica sem imagem).
+ * Fontes gratuitas (uso comercial livre): Pixabay (PIXABAY_API_KEY; a foto é baixada e guardada no
+ * Firebase Storage do site, como o Pixabay pede) ou Pexels (PEXELS_API_KEY). Busca só paisagens,
+ * cidades e ambientes, nunca pessoas. Sem chave ou sem resultado, usa a imagem padrão do site.
  */
 export interface PostCover {
   url: string;
   width: number;
   height: number;
   alt: string;
-  provider: 'pexels' | 'site';
+  provider: 'pexels' | 'pixabay' | 'site';
   id?: number;
   credit?: string;
   creditUrl?: string;
@@ -40,7 +41,7 @@ export function siteCover(base: string, focus: string): PostCover {
 }
 
 /** Busca a capa no Pexels, evitando repetir fotos já usadas em posts recentes. */
-export async function findPexelsCover(p: CoverInput, usedIds: Set<number>, opts: { key?: string; fetcher?: typeof fetch; timeoutMs?: number } = {}): Promise<PostCover | null> {
+export async function findPexelsCover(p: CoverInput, usedIds: Set<number | string>, opts: { key?: string; fetcher?: typeof fetch; timeoutMs?: number } = {}): Promise<PostCover | null> {
   const key = (opts.key ?? process.env.PEXELS_API_KEY ?? '').trim();
   if (!key) return null;
   const fetcher = opts.fetcher || fetch;
@@ -71,6 +72,58 @@ export async function findPexelsCover(p: CoverInput, usedIds: Set<number>, opts:
       creditUrl: typeof pick.photographer_url === 'string' && pick.photographer_url.startsWith('https://') ? pick.photographer_url : 'https://www.pexels.com',
       sourceUrl: typeof pick.url === 'string' && pick.url.startsWith('https://') ? pick.url : 'https://www.pexels.com',
     };
+  }
+  return null;
+}
+
+/** Guarda a imagem baixada e devolve o link público (Firebase Storage do site). */
+export type StoreImage = (data: Buffer, contentType: string, name: string) => Promise<string>;
+
+const MAX_DOWNLOAD = 6 * 1024 * 1024;
+
+/** Busca a capa no Pixabay (busca segura), baixa a foto e guarda no Storage do site. */
+export async function findPixabayCover(p: CoverInput, usedIds: Set<number | string>, opts: { key?: string; fetcher?: typeof fetch; store: StoreImage; timeoutMs?: number }): Promise<PostCover | null> {
+  const key = (opts.key ?? process.env.PIXABAY_API_KEY ?? '').trim();
+  if (!key) return null;
+  const fetcher = opts.fetcher || fetch;
+  for (const q of coverQueries(p)) {
+    let data: any;
+    try {
+      const res = await fetcher(`https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&image_type=photo&orientation=horizontal&safesearch=true&per_page=30&lang=pt`, {
+        signal: AbortSignal.timeout(opts.timeoutMs ?? 8000),
+      });
+      if (!res.ok) continue;
+      data = await res.json();
+    } catch {
+      continue;
+    }
+    const hits: any[] = Array.isArray(data?.hits) ? data.hits : [];
+    for (const hit of hits) {
+      if (typeof hit?.id !== 'number' || usedIds.has(`pixabay:${hit.id}`)) continue;
+      if (typeof hit.largeImageURL !== 'string' || !hit.largeImageURL.startsWith('https://pixabay.com/')) continue;
+      try {
+        const img = await fetcher(hit.largeImageURL, { signal: AbortSignal.timeout(opts.timeoutMs ?? 15000) });
+        const type = (img.headers.get('content-type') || '').split(';')[0];
+        if (!img.ok || !/^image\/(jpeg|png|webp)$/.test(type)) continue;
+        const buf = Buffer.from(await img.arrayBuffer());
+        if (!buf.length || buf.length > MAX_DOWNLOAD) continue;
+        const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
+        const url = await opts.store(buf, type, `pixabay-${hit.id}.${ext}`);
+        const w0 = Number(hit.imageWidth) || 1280; const h0 = Number(hit.imageHeight) || 853;
+        const width = Math.min(1280, w0); const height = Math.round((h0 * width) / w0);
+        const scene = String(hit.tags || '').split(',').slice(0, 3).map((t: string) => t.trim()).filter(Boolean).join(', ');
+        return {
+          url, width, height,
+          alt: `${p.focus}${scene ? ` — ${scene}` : ''}`.slice(0, 160),
+          provider: 'pixabay', id: hit.id,
+          credit: String(hit.user || 'Pixabay').slice(0, 80),
+          creditUrl: typeof hit.pageURL === 'string' && hit.pageURL.startsWith('https://pixabay.com/') ? hit.pageURL : 'https://pixabay.com',
+          sourceUrl: 'https://pixabay.com',
+        };
+      } catch {
+        continue;
+      }
+    }
   }
   return null;
 }
