@@ -1,8 +1,15 @@
 rules_version = '2';
-// As mídias novas vão para o Cloudinary (upload assinado pelo servidor).
-// O Firebase Storage fica somente leitura para arquivos legados.
+// Fotos e vídeos das anunciantes: cada uma grava só na própria pasta (musa-prive/u/{uid}/...).
+// Leitura pública (a vitrine mostra as fotos). Sem login, nada é gravado.
 service firebase.storage {
   match /b/{bucket}/o {
+    match /musa-prive/u/{uid}/{file} {
+      allow read: if true;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && ((request.resource.contentType.matches('image/(jpeg|png|webp)') && request.resource.size < 10 * 1024 * 1024)
+         || (request.resource.contentType.matches('video/(mp4|quicktime|webm)') && request.resource.size < 60 * 1024 * 1024));
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
     match /{allPaths=**} {
       allow read: if true;
       allow write: if false;
