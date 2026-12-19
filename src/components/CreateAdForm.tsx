@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import imageCompression from 'browser-image-compression';
-import { X, Camera, Video, ArrowRight, ArrowLeft, Trash2, Loader2, CheckCircle2, AlertTriangle, ShieldCheck, Sparkles, User, MapPin, Phone, Calendar } from 'lucide-react';
+import { X, Camera, Video, ArrowRight, ArrowLeft, Trash2, Star, ChevronLeft, ChevronRight, Loader2, CheckCircle2, AlertTriangle, ShieldCheck, Sparkles, User, MapPin, Phone, Calendar } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { api, uploadMedia, ApiError } from '../lib/api';
 import { TURNSTILE_SITE_KEY, TRIAL_DAYS } from '../constants';
@@ -82,6 +82,19 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
   const images = media.filter((m) => m.type === 'image');
   const videos = media.filter((m) => m.type === 'video');
   const uploading = media.some((m) => m.status === 'uploading');
+
+  /** Muda a ordem das fotos (a primeira é a capa), sem mexer nos vídeos. */
+  const moveImage = (key: string, to: number | 'cover') => {
+    setMedia((all) => {
+      const imgs = all.filter((x) => x.type === 'image');
+      const from = imgs.findIndex((x) => x.key === key);
+      if (from < 0) return all;
+      const target = to === 'cover' ? 0 : Math.max(0, Math.min(imgs.length - 1, to));
+      const [item] = imgs.splice(from, 1);
+      imgs.splice(target, 0, item);
+      return [...imgs, ...all.filter((x) => x.type !== 'image')];
+    });
+  };
 
   const addFiles = async (files: FileList | null, type: 'image' | 'video') => {
     if (!files) return;
@@ -224,9 +237,15 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
           {step === 2 && (
             <div className="space-y-6">
               <div>
-                <p className="text-sm text-gray-300 mb-3">Fotos ({images.length}/8) — a primeira será a capa. Use fotos reais e recentes.</p>
+                <p className="text-sm text-gray-300 mb-1">Fotos ({images.length}/8) — a primeira é a capa. Use fotos reais e recentes.</p>
+                <p className="text-[11px] text-gray-500 mb-3">Toque na ⭐ para escolher a capa, nas setas para mudar a ordem e na lixeira para excluir. A capa aparece na vitrine e no Google: prefira uma foto sem nudez nela.</p>
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-                  {images.map((m, i) => <Thumb key={m.key} m={m} cover={i === 0} onRemove={() => setMedia((x) => x.filter((y) => y.key !== m.key))} />)}
+                  {images.map((m, i) => (
+                    <Thumb key={m.key} m={m} cover={i === 0} onRemove={() => setMedia((x) => x.filter((y) => y.key !== m.key))}
+                      onCover={i > 0 ? () => moveImage(m.key, 'cover') : undefined}
+                      onLeft={i > 0 ? () => moveImage(m.key, i - 1) : undefined}
+                      onRight={i < images.length - 1 ? () => moveImage(m.key, i + 1) : undefined} />
+                  ))}
                   {images.length < 8 && (
                     <label className="aspect-[3/4] rounded-2xl border-2 border-dashed border-white/15 hover:border-musa-gold/60 hover:bg-musa-gold/5 cursor-pointer grid place-items-center text-center text-xs text-gray-400 transition-colors">
                       <span><Camera className="mx-auto mb-1 text-musa-gold" /> Adicionar</span>
@@ -356,7 +375,8 @@ function F({ label, icon: Icon, children }: { label: string; icon?: any; childre
   );
 }
 
-function Thumb({ m, cover, onRemove }: { m: MediaItem; cover?: boolean; onRemove: () => void }) {
+function Thumb({ m, cover, onRemove, onCover, onLeft, onRight }: { m: MediaItem; cover?: boolean; onRemove: () => void; onCover?: () => void; onLeft?: () => void; onRight?: () => void }) {
+  const small = 'p-1.5 rounded-full bg-black/70 hover:bg-musa-gold hover:text-black';
   return (
     <div className="relative aspect-[3/4] rounded-2xl overflow-hidden bg-black border border-white/10">
       {m.type === 'image' ? <img src={m.url} alt="" className="w-full h-full object-cover" /> : <video src={m.url} className="w-full h-full object-cover" muted />}
@@ -368,7 +388,14 @@ function Thumb({ m, cover, onRemove }: { m: MediaItem; cover?: boolean; onRemove
       )}
       {m.status === 'error' && <div className="absolute inset-0 bg-red-900/70 grid place-items-center p-2 text-center text-[10px] font-bold">{m.error}</div>}
       {m.status === 'done' && <CheckCircle2 size={16} className="absolute bottom-2 left-2 text-emerald-400" />}
-      <button onClick={onRemove} aria-label="Remover" className="absolute top-2 right-2 p-1.5 rounded-full bg-black/70 hover:bg-red-600"><Trash2 size={13} /></button>
+      <button type="button" onClick={onRemove} aria-label="Excluir foto" title="Excluir" className="absolute top-2 right-2 p-1.5 rounded-full bg-black/70 hover:bg-red-600"><Trash2 size={13} /></button>
+      {m.status === 'done' && (onCover || onLeft || onRight) && (
+        <div className="absolute bottom-2 right-2 flex gap-1">
+          {onLeft && <button type="button" onClick={onLeft} aria-label="Mover para a esquerda" title="Mover para a esquerda" className={small}><ChevronLeft size={13} /></button>}
+          {onCover && <button type="button" onClick={onCover} aria-label="Usar como capa" title="Usar como capa" className={small}><Star size={13} /></button>}
+          {onRight && <button type="button" onClick={onRight} aria-label="Mover para a direita" title="Mover para a direita" className={small}><ChevronRight size={13} /></button>}
+        </div>
+      )}
     </div>
   );
 }

@@ -172,6 +172,10 @@ export async function saveProfile(req: Req, res: Res) {
   if (existing) {
     const slug = `${slugify(data.name)}-${slugify(data.city || data.location)}`.replace(/-+$/, '');
     await db.collection('profiles').doc(editId!).update({ ...data, slug, updatedAt: FieldValue.serverTimestamp() });
+    // Fotos/vídeos que a anunciante tirou do anúncio: apaga os arquivos do Storage
+    const kept = new Set<string>([...(data.images || []), ...(data.videos || [])]);
+    const removed = [...existingMedia].filter((u) => !kept.has(u));
+    if (removed.length) await deleteProfileMedia({ images: removed }).catch(() => {});
     await audit(user.uid, 'profile.update', editId!);
     if (existing.status === 'active') pingIndexNow([profileUrl({ id: editId, slug })]);
     await runAiAfterSave(editId!);
