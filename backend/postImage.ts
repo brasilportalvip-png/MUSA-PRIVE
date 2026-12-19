@@ -16,6 +16,19 @@ export interface PostCover {
   sourceUrl?: string;
 }
 
+/** Fotos com pessoas nunca entram (nem rosto, nem corpo): o post fala de acompanhantes e a foto seria de alguém real. */
+const PEOPLE = /\b(mulher|mulheres|homem|homens|pessoa|pessoas|gente|garota|garotas|menina|meninas|menino|moça|moca|rapaz|modelo|modelos|retrato|rosto|face|casal|noiva|noivo|beleza|sensual|sexy|lingerie|biquini|biquíni|corpo|mão|mãos|perna|pernas|cabelo|loira|morena|ruiva|jovem|adulto|criança|crianca|bebê|bebe|família|familia|amigos|woman|women|man|men|girl|girls|boy|boys|lady|person|people|human|model|portrait|face|couple|bride|beauty|body|hand|hands|legs|hair|blonde|brunette|child|kid|baby|family|friends|selfie|dancer|dança|danca)\b/i;
+
+/** A foto tem pessoas, pelas palavras que descrevem a foto? */
+export function hasPeople(text: string): boolean {
+  return PEOPLE.test(String(text || '').normalize('NFC'));
+}
+
+/** Pixabay: categoria de cada busca (lugares e prédios; nunca "pessoas"). */
+function pixabayCategory(q: string): string {
+  return /hotel|champagne/i.test(q) ? 'buildings' : 'places';
+}
+
 export interface CoverInput { angle: string; focus: string; cityName?: string | null; bairro?: string | null; category?: string | null }
 
 /** Buscas por assunto, da mais específica para a mais geral (sem pessoas). */
@@ -58,7 +71,7 @@ export async function findPexelsCover(p: CoverInput, usedIds: Set<number | strin
       continue;
     }
     const photos: any[] = Array.isArray(data?.photos) ? data.photos : [];
-    const pick = photos.find((ph) => typeof ph?.id === 'number' && !usedIds.has(ph.id) && typeof ph?.src?.landscape === 'string' && ph.src.landscape.startsWith('https://images.pexels.com/'));
+    const pick = photos.find((ph) => typeof ph?.id === 'number' && !usedIds.has(ph.id) && typeof ph?.src?.landscape === 'string' && ph.src.landscape.startsWith('https://images.pexels.com/') && !hasPeople(`${ph.alt || ''} ${ph.url || ''}`));
     if (!pick) continue;
     const scene = String(pick.alt || '').trim().slice(0, 90);
     return {
@@ -90,7 +103,7 @@ export async function findPixabayCover(p: CoverInput, usedIds: Set<number | stri
   for (const q of coverQueries(p)) {
     let data: any;
     try {
-      const res = await fetcher(`https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&image_type=photo&orientation=horizontal&safesearch=true&per_page=30&lang=pt`, {
+      const res = await fetcher(`https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&image_type=photo&orientation=horizontal&safesearch=true&per_page=50&lang=pt&category=${pixabayCategory(q)}`, {
         signal: AbortSignal.timeout(opts.timeoutMs ?? 8000),
       });
       if (!res.ok) { note(`Pixabay recusou a busca (HTTP ${res.status}${res.status === 400 ? ': chave inválida?' : ''})`); continue; }
@@ -103,17 +116,26 @@ export async function findPixabayCover(p: CoverInput, usedIds: Set<number | stri
     for (const hit of hits) {
       if (typeof hit?.id !== 'number' || usedIds.has(`pixabay:${hit.id}`)) continue;
       if (typeof hit.largeImageURL !== 'string' || !hit.largeImageURL.startsWith('https://pixabay.com/')) continue;
+      if (hasPeople(`${hit.tags || ''} ${hit.pageURL || ''}`)) continue; // nunca foto de pessoa
       try {
-        const img = await fetcher(hit.largeImageURL, { signal: AbortSignal.timeout(opts.timeoutMs ?? 15000) });
+        let img = await fetcher(hit.largeImageURL, { signal: AbortSignal.timeout(opts.timeoutMs ?? 15000) });
+        let usedSmall = false; let smallWidth = 640;
+        if (img.status === 429 && typeof hit.webformatURL === 'string' && /^https:\/\/(cdn\.)?pixabay\.com\//.test(hit.webformatURL)) {
+          // Limite de downloads da imagem grande: usa a versão de 640 px
+          img = await fetcher(hit.webformatURL.replace('_640.', '_960.'), { signal: AbortSignal.timeout(opts.timeoutMs ?? 15000) }).catch(() => img);
+          smallWidth = 960;
+          if (!img.ok) { img = await fetcher(hit.webformatURL, { signal: AbortSignal.timeout(opts.timeoutMs ?? 15000) }).catch(() => img); smallWidth = Number(hit.webformatWidth) || 640; }
+          usedSmall = img.ok;
+        }
         const type = (img.headers.get('content-type') || '').split(';')[0];
-        if (!img.ok || !/^image\/(jpeg|png|webp)$/.test(type)) { note(`download da foto falhou (HTTP ${img.status} ${type})`); continue; }
+        if (!img.ok || !/^image\/(jpeg|png|webp)$/.test(type)) { note(`download da foto falhou (HTTP ${img.status}${img.status === 429 ? ': limite do Pixabay, tenta de novo amanhã' : ''})`); if (img.status === 429) return null; continue; }
         const buf = Buffer.from(await img.arrayBuffer());
         if (!buf.length || buf.length > MAX_DOWNLOAD) continue;
         const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
         let url: string;
         try { url = await opts.store(buf, type, `pixabay-${hit.id}.${ext}`); } catch (e: any) { note(`não consegui guardar no Firebase Storage: ${String(e?.message || e).slice(0, 140)}`); return null; }
         const w0 = Number(hit.imageWidth) || 1280; const h0 = Number(hit.imageHeight) || 853;
-        const width = Math.min(1280, w0); const height = Math.round((h0 * width) / w0);
+        const width = Math.min(usedSmall ? smallWidth : 1280, w0); const height = Math.round((h0 * width) / w0);
         const scene = String(hit.tags || '').split(',').slice(0, 3).map((t: string) => t.trim()).filter(Boolean).join(', ');
         return {
           url, width, height,

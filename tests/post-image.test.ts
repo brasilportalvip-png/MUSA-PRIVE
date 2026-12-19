@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { coverQueries, findPexelsCover, findPixabayCover, siteCover } from '../backend/postImage';
+import { coverQueries, findPexelsCover, findPixabayCover, hasPeople, siteCover } from '../backend/postImage';
 import { renderPostHtml } from '../backend/handlers/growth';
 
 const photo = (id: number, extra: any = {}) => ({
@@ -90,4 +90,41 @@ test('Pixabay: busca segura, baixa a foto e guarda no Storage do site (sem link 
 test('post com capa do Pixabay mostra o crédito do Pixabay', () => {
   const html = renderPostHtml({ ...basePost, cover: { url: 'https://firebasestorage.googleapis.com/v0/b/b/o/posts%2Fcapas%2Fpixabay-6.jpg?alt=media', width: 1280, height: 853, alt: 'a', provider: 'pixabay', id: 6, credit: 'joao', creditUrl: 'https://pixabay.com/photos/x-6/', sourceUrl: 'https://pixabay.com' } });
   assert.match(html, /Foto: <a href="https:\/\/pixabay\.com\/photos\/x-6\/"[^>]*>joao<\/a> no <a href="https:\/\/pixabay\.com"[^>]*>Pixabay<\/a>/);
+});
+
+test('nunca foto de pessoa: o caso real do post de Palmas é barrado', async () => {
+  assert.equal(hasPeople('https://pixabay.com/pt/photos/mulher-modelo-loira-retrato-luxo-10176799/'), true);
+  assert.equal(hasPeople('mulher, modelo, loira'), true);
+  assert.equal(hasPeople('woman, portrait, beauty'), true);
+  assert.equal(hasPeople('https://pixabay.com/pt/photos/palmas-tocantins-cidade-noite-123/'), false);
+  assert.equal(hasPeople('cidade, noite, luzes, skyline, manhattan'), false);
+  const fetcher = (async (url: string) => {
+    if (url.startsWith('https://pixabay.com/api/')) {
+      const q = new URL(url).searchParams;
+      assert.ok(['places', 'buildings'].includes(q.get('category')!));
+      return new Response(JSON.stringify({ hits: [
+        { id: 10176799, tags: 'mulher, modelo, loira', pageURL: 'https://pixabay.com/pt/photos/mulher-modelo-loira-retrato-luxo-10176799/', largeImageURL: 'https://pixabay.com/get/a.jpg', imageWidth: 4000, imageHeight: 2000 },
+        { id: 22, tags: 'cidade, noite', pageURL: 'https://pixabay.com/pt/photos/cidade-noite-22/', largeImageURL: 'https://pixabay.com/get/b.jpg', imageWidth: 4000, imageHeight: 2000 },
+      ] }), { status: 200 });
+    }
+    return new Response(new Uint8Array([1]), { status: 200, headers: { 'content-type': 'image/jpeg' } });
+  }) as unknown as typeof fetch;
+  const cover = await findPixabayCover({ angle: 'cidade', focus: 'f', cityName: 'Palmas' }, new Set(), { key: 'k', fetcher, store: async (_d, _t, n) => `https://firebasestorage.googleapis.com/x/${n}` });
+  assert.equal(cover?.id, 22);
+  // capa antiga com pessoa não aparece mais no post
+  const html = renderPostHtml({ ...basePost, cover: { url: 'https://firebasestorage.googleapis.com/x/pixabay-10176799.jpg', width: 1280, height: 640, alt: 'f', provider: 'pixabay', id: 10176799, credit: 'x', creditUrl: 'https://pixabay.com/pt/photos/mulher-modelo-loira-retrato-luxo-10176799/', sourceUrl: 'https://pixabay.com' } });
+  assert.doesNotMatch(html, /10176799/);
+  assert.match(html, /og-image\.jpg/);
+});
+
+test('limite 429 na imagem grande: usa a versão menor do próprio Pixabay', async () => {
+  const fetcher = (async (url: string) => {
+    if (url.startsWith('https://pixabay.com/api/')) return new Response(JSON.stringify({ hits: [{ id: 30, tags: 'cidade', pageURL: 'https://pixabay.com/pt/photos/cidade-30/', largeImageURL: 'https://pixabay.com/get/l.jpg', webformatURL: 'https://pixabay.com/get/w_640.jpg', webformatWidth: 640, imageWidth: 4000, imageHeight: 2000 }] }), { status: 200 });
+    if (url === 'https://pixabay.com/get/l.jpg') return new Response('limit', { status: 429, headers: { 'content-type': 'text/plain' } });
+    if (url === 'https://pixabay.com/get/w_960.jpg') return new Response(new Uint8Array([9, 9]), { status: 200, headers: { 'content-type': 'image/jpeg' } });
+    return new Response('x', { status: 404 });
+  }) as unknown as typeof fetch;
+  const cover = await findPixabayCover({ angle: 'cidade', focus: 'f', cityName: 'X' }, new Set(), { key: 'k', fetcher, store: async (_d, _t, n) => `https://firebasestorage.googleapis.com/x/${n}` });
+  assert.equal(cover?.id, 30);
+  assert.equal(cover?.width, 960);
 });
