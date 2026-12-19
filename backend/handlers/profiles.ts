@@ -8,6 +8,7 @@ import { PLANS, TRIAL_DAYS, DAY_MS, slugify, toMillis } from '../../shared/plans
 import { matchCity } from '../../shared/cities.js';
 import { pingIndexNow, profileUrl } from './seo.js';
 import { deleteProfileMedia } from './upload.js';
+import { defaultBucket, isOwnStorageMedia } from '../../shared/media.js';
 import { normalizeTour } from '../../shared/tour.js';
 import { enrichProfileAi, resolveReferrer, invalidateVitrine } from './growth.js';
 
@@ -30,10 +31,15 @@ function cloudName() {
   return process.env.CLOUDINARY_CLOUD_NAME || '';
 }
 
+function storageBucket() {
+  return defaultBucket(process.env.FIREBASE_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT, process.env.FIREBASE_STORAGE_BUCKET);
+}
+
 function validMediaUrl(url: string, uid: string, existing: Set<string>, isAdmin: boolean): boolean {
   if (typeof url !== 'string' || url.length > 600 || !url.startsWith('https://')) return false;
   if (existing.has(url)) return true; // mídia que já estava no anúncio (legado)
   if (isAdmin) return true;
+  if (isOwnStorageMedia(url, uid, storageBucket())) return true;
   const cn = cloudName();
   return !!cn && url.startsWith(`https://res.cloudinary.com/${cn}/`) && url.includes(`/musa-prive/u/${uid}/`);
 }

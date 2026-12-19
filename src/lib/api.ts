@@ -1,4 +1,6 @@
-import { auth } from './firebase';
+import { auth, storage } from './firebase';
+import { ref as storageRef, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
+import { MEDIA_FOLDER, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES } from '../../shared/media';
 import { getDeviceId, getFingerprint } from './device';
 
 export class ApiError extends Error {
@@ -33,28 +35,26 @@ export async function api<T = any>(path: string, opts: { method?: 'GET' | 'POST'
   return data as T;
 }
 
-/** Envio direto ao Cloudinary com assinatura do servidor (com barra de progresso). */
+const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' };
+
+/** Envio direto ao Firebase Storage, na pasta da própria anunciante (com barra de progresso). */
 export async function uploadMedia(file: File, type: 'image' | 'video', onProgress?: (pct: number) => void): Promise<string> {
-  const sig = await api<{ url: string; fields: Record<string, string | number>; maxBytes: number }>('/api/upload/sign', { body: { type } });
-  if (file.size > sig.maxBytes) throw new ApiError(`Arquivo muito grande (máx. ${Math.round(sig.maxBytes / 1024 / 1024)} MB).`, 413);
-  const form = new FormData();
-  Object.entries(sig.fields).forEach(([k, v]) => form.append(k, String(v)));
-  form.append('file', file);
+  const user = auth.currentUser;
+  if (!user) throw new ApiError('Entre na sua conta para enviar fotos.', 401);
+  const max = type === 'video' ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
+  if (file.size > max) throw new ApiError(`Arquivo muito grande (máx. ${Math.round(max / 1024 / 1024)} MB).`, 413);
+  const contentType = file.type || (type === 'video' ? 'video/mp4' : 'image/jpeg');
+  const ext = EXT[contentType];
+  if (!ext || !contentType.startsWith(type)) throw new ApiError(type === 'video' ? 'Envie o vídeo em MP4, MOV ou WEBM.' : 'Envie a foto em JPG, PNG ou WEBP (foto HEIC do iPhone: abra no celular e escolha "Mais compatível" ou tire um print).', 415);
+  const name = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
+  const task = uploadBytesResumable(storageRef(storage, `${MEDIA_FOLDER}/${user.uid}/${name}`), file, { contentType, cacheControl: 'public, max-age=31536000' });
   return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', sig.url);
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100));
-    xhr.onload = () => {
-      try {
-        const d = JSON.parse(xhr.responseText);
-        if (xhr.status >= 200 && xhr.status < 300 && d.secure_url) resolve(d.secure_url);
-        else reject(new ApiError(d?.error?.message || 'Falha no upload', xhr.status));
-      } catch {
-        reject(new ApiError('Falha no upload', xhr.status));
-      }
-    };
-    xhr.onerror = () => reject(new ApiError('Sem conexão durante o upload', 0));
-    xhr.send(form);
+    task.on(
+      'state_changed',
+      (s) => s.totalBytes && onProgress?.(Math.round((s.bytesTransferred / s.totalBytes) * 100)),
+      (e: any) => reject(new ApiError(e?.code === 'storage/unauthorized' ? 'O envio de fotos foi recusado. Saia e entre de novo na sua conta e tente outra vez.' : 'Falha no envio. Confira sua internet e tente de novo.', 0, e?.code)),
+      () => { getDownloadURL(task.snapshot.ref).then(resolve, () => reject(new ApiError('Falha no envio. Tente de novo.', 0))); },
+    );
   });
 }
 

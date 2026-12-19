@@ -1,6 +1,8 @@
 import crypto from 'crypto';
 import { HttpError, Req, Res, readJsonBody, assertSameOrigin } from '../http.js';
 import { requireUser, rateLimit } from '../security.js';
+import { getAdmin } from '../firebase.js';
+import { defaultBucket, storagePathFromUrl } from '../../shared/media.js';
 
 function cfg() {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
@@ -45,8 +47,23 @@ export async function signUpload(req: Req, res: Res) {
   });
 }
 
-/** Remove fotos/vídeos do Cloudinary quando o anúncio é excluído. */
+/** Remove fotos/vídeos (Firebase Storage e Cloudinary antigo) quando o anúncio é excluído. */
 export async function deleteProfileMedia(p: any) {
+  const bucketName = defaultBucket(process.env.FIREBASE_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT, process.env.FIREBASE_STORAGE_BUCKET);
+  const all: string[] = [...(p.images || []), ...(p.videos || []), p.image].filter((u: unknown) => typeof u === 'string');
+  const paths = all.map((u) => storagePathFromUrl(u, bucketName)).filter((x): x is string => !!x);
+  if (paths.length) {
+    try {
+      const bucket = getAdmin().storage().bucket(bucketName);
+      for (const path of new Set(paths)) await bucket.file(path).delete().catch(() => {});
+    } catch {
+      /* Storage indisponível: o anúncio é excluído mesmo assim */
+    }
+  }
+  await deleteCloudinaryMedia(p);
+}
+
+async function deleteCloudinaryMedia(p: any) {
   try {
     const { cloudName, apiKey, apiSecret } = cfg();
     const urls: string[] = [...(p.images || []), ...(p.videos || [])].filter((u: string) => typeof u === 'string' && u.includes(`res.cloudinary.com/${cloudName}/`));
