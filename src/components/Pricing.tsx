@@ -67,7 +67,7 @@ export default function Pricing({ onSelect, onSelectSpecial, onBack }: { onSelec
       <div className="max-w-4xl mx-auto mt-16 grid md:grid-cols-3 gap-4 text-sm">
         <Info icon={Clock} title="Prazo somado">Contratou antes de vencer? Os dias do plano entram por cima do que ainda resta.</Info>
         <Info icon={ShieldCheck} title="Pagamento seguro">Pix e cartão pelo Mercado Pago. Liberação automática após a aprovação.</Info>
-        <Info icon={Sparkles} title="Regra do teste grátis">{TRIAL_DAYS} dias, uma única vez por pessoa. Ao vencer sem plano, o perfil é excluído.</Info>
+        <Info icon={Sparkles} title="Regra do teste grátis">{TRIAL_DAYS} dias, uma única vez por pessoa. Ao vencer, o anúncio sai do ar e fica guardado até você contratar um plano.</Info>
       </div>
     </div>
   );

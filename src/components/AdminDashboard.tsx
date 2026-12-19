@@ -47,7 +47,7 @@ export default function AdminDashboard({ onClose, onOpenProfile }: { onClose: ()
     try {
       const r = await api('/api/admin/action', { body: { action, ...payload } });
       setMsg(
-        action === 'runExpiry' ? `Rotina executada: ${r.migrated} migrados, ${r.expired} vencidos, ${r.deleted + r.pendingDeleted} excluídos.`
+        action === 'runExpiry' ? `Rotina executada: ${r.restored || 0} devolvidos ao ar, ${r.migrated} migrados, ${r.expired} vencidos (escondidos, nada apagado).`
         : action === 'indexnow' ? `${r.sent} URLs enviadas ao Bing/IndexNow.`
         : action === 'postNow' ? (r.skipped ? `O post de hoje já existe: /novidades/${r.slug}` : `Post do dia publicado (${r.angle}, ${r.source === 'ia' ? 'Musa IA' : 'texto-modelo'}): /novidades/${r.slug}${r.error ? ` — aviso da IA: ${r.error}` : ''}`)
         : action === 'aiBackfill' ? `Musa IA: ${r.done} de ${r.pending} anúncios atualizados.`

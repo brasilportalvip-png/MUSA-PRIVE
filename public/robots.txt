@@ -1,6 +1,8 @@
 # Musa Privé — robots.txt
 User-agent: *
 Allow: /
+# O Google precisa ler a vitrine para ver as fotos da página inicial
+Allow: /api/vitrine
 Disallow: /api/
 Disallow: /*?painel=
 Disallow: /*?pagamento=

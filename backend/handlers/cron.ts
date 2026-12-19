@@ -2,9 +2,8 @@ import crypto from 'crypto';
 import { getDb, Timestamp, FieldValue } from '../firebase.js';
 import { HttpError, Req, Res, getHeader } from '../http.js';
 import { requireAdmin, hash, normalizePhone, audit } from '../security.js';
-import { PLANS, TRIAL_DAYS, DAY_MS, DEFAULT_GRACE_HOURS, normalizePlanId, toMillis, slugify } from '../../shared/plans.js';
+import { PLANS, TRIAL_DAYS, DAY_MS, normalizePlanId, toMillis, slugify } from '../../shared/plans.js';
 import { matchCity } from '../../shared/cities.js';
-import { deleteProfileMedia } from './upload.js';
 import { runGrowth } from './growth.js';
 
 function isCronCall(req: Req): boolean {
@@ -18,8 +17,9 @@ function isCronCall(req: Req): boolean {
 /**
  * Rotina diária (Vercel Cron) — também pode ser disparada pelo painel admin.
  * 1) MIGRAÇÃO: perfis antigos (sem prazo) ganham 45 dias a partir da data da migração.
- * 2) VENCIMENTO: perfis com prazo vencido ficam ocultos (status "expired").
- * 3) EXCLUSÃO: vencidos há mais que a carência (padrão 72h) e sem plano contratado são excluídos.
+ * 2) VENCIMENTO: perfis com prazo vencido ficam ocultos (status "expired"), com fotos e vídeos guardados.
+ *    NADA é apagado automaticamente: apagar só pela própria anunciante ou pelo admin.
+ * 3) DEVOLUÇÃO (uma vez): anúncios escondidos até RESTORE_CUTOFF voltam ao ar com +45 dias.
  */
 export async function runExpiry(req: Req, res: Res) {
   let actor = 'cron';
@@ -35,11 +35,23 @@ export async function runExpiry(req: Req, res: Res) {
   return res.status(200).json({ ok: true, ...summary, growth });
 }
 
-export async function expireNow() {
-  const db = getDb();
-  const now = Date.now();
-  const graceMs = Number(process.env.EXPIRY_GRACE_HOURS ?? DEFAULT_GRACE_HOURS) * 3600 * 1000;
-  const out = { migrated: 0, expired: 0, deleted: 0, pendingDeleted: 0, warnings: 0, serverNow: new Date(now).toISOString() };
+/**
+ * Até a v2.4 a rotina apagava o anúncio 72h depois de vencer (e "aguardando pagamento" em 7 dias),
+ * com as fotos. Os anúncios escondidos até esta data voltam ao ar uma única vez, com +45 dias.
+ */
+export const RESTORE_CUTOFF = Date.parse('2026-12-23T03:00:00Z'); // 23/12/2026 00:00 (Brasília)
+
+/** Anúncio escondido pela regra antiga que deve voltar ao ar (só uma vez). */
+export function shouldRestore(p: any): boolean {
+  if (p.restoredV3 || (p.status !== 'expired' && p.status !== 'pending_payment')) return false;
+  const hiddenSince = toMillis(p.expiredAt) ?? toMillis(p.createdAt) ?? toMillis(p.expiresAt);
+  return hiddenSince != null && hiddenSince < RESTORE_CUTOFF;
+}
+
+export async function expireNow(nowMs: number = Date.now(), database?: any) {
+  const db = database || getDb();
+  const now = nowMs;
+  const out = { migrated: 0, expired: 0, restored: 0, deleted: 0, pendingDeleted: 0, warnings: 0, serverNow: new Date(now).toISOString() };
 
   const all = await db.collection('profiles').get();
   let batch = db.batch();
@@ -84,6 +96,23 @@ export async function expireNow() {
       continue;
     }
 
+    // Devolução única dos anúncios escondidos pela regra antiga
+    if (shouldRestore(p)) {
+      batch.update(doc.ref, {
+        status: 'active',
+        expiresAt: Timestamp.fromMillis(now + TRIAL_DAYS * DAY_MS),
+        expiredAt: FieldValue.delete(),
+        expiryWarned: false,
+        restoredV3: true,
+        restoredAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      ops++;
+      out.restored++;
+      if (ops >= 400) await flush();
+      continue;
+    }
+
     const exp = toMillis(p.expiresAt);
     if (exp == null) continue;
 
@@ -99,26 +128,7 @@ export async function expireNow() {
       ops++;
       out.warnings++;
     }
-    // 3) Exclusão após carência
-    else if (p.status === 'expired') {
-      const since = toMillis(p.expiredAt) ?? exp;
-      if (now - since >= graceMs) {
-        await deleteProfileMedia(p);
-        batch.delete(doc.ref);
-        batch.delete(db.collection('profile_private').doc(doc.id));
-        ops += 2;
-        out.deleted++;
-      }
-    } else if (p.status === 'pending_payment') {
-      const created = toMillis(p.createdAt) ?? now;
-      if (now - created >= 7 * DAY_MS) {
-        await deleteProfileMedia(p);
-        batch.delete(doc.ref);
-        batch.delete(db.collection('profile_private').doc(doc.id));
-        ops += 2;
-        out.pendingDeleted++;
-      }
-    }
+    // Vencido ou aguardando pagamento: continua escondido, com as fotos guardadas (nunca apaga sozinho).
     if (ops >= 400) await flush();
   }
   await flush();

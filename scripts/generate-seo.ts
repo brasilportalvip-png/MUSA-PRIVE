@@ -221,7 +221,7 @@ ${cityLinks(CITIES)}
 </ul>
 <h2>Como funciona o teste grátis</h2>
 <p>Primeiro, crie sua conta e confirme o e-mail. Em seguida, preencha seus dados, envie fotos reais e publique. O teste vale ${TRIAL_DAYS} dias e pode ser usado <strong>uma única vez por pessoa</strong> — conferimos conta, telefone e aparelho para evitar abusos.</p>
-<p>Quando o prazo termina, o anúncio sai do ar. Então você escolhe um plano para voltar; caso contrário, o perfil é excluído definitivamente. Por isso, recomendamos renovar alguns dias antes: os dias contratados são <strong>somados</strong> ao tempo que ainda resta.</p>
+<p>Quando o prazo termina, o anúncio sai do ar e fica guardado, com as fotos. Para voltar, basta escolher um plano. Por isso, recomendamos renovar alguns dias antes: os dias contratados são <strong>somados</strong> ao tempo que ainda resta.</p>
 <h2>Planos para turbinar seu anúncio</h2>
 ${plansHtml}
 <h2>Regras importantes</h2>
@@ -242,7 +242,7 @@ ${plansHtml}
 <h2>Pagamento e liberação</h2>
 <p>O pagamento é feito pelo Mercado Pago, com Pix ou cartão. Assim que o pagamento é aprovado, o sistema libera os dias automaticamente — sem precisar enviar comprovante. Cada pagamento é processado uma única vez, o que impede créditos duplicados.</p>
 <h2>O que acontece se eu não renovar?</h2>
-<p>O anúncio sai do ar no vencimento e, após uma curta carência, é excluído com fotos e vídeos. Assim a vitrine fica sempre atualizada para os clientes.</p>
+<p>O anúncio sai do ar no vencimento e fica guardado, com fotos e vídeos, até ser renovado. Assim a vitrine mostra só quem está ativo, e ninguém perde o cadastro.</p>
 <p><a class="btn gold" href="/?planos=1">Escolher meu plano</a> &nbsp; <a href="/anuncie">Saiba mais sobre como anunciar</a></p>`,
   },
   {
@@ -326,7 +326,7 @@ ${HOME_FAQ.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p>
 <h2>2. Idade mínima</h2><p>O acesso e a publicação de anúncios são permitidos somente a maiores de 18 anos. Qualquer indício de envolvimento de menores leva à remoção imediata, banimento e comunicação às autoridades.</p>
 <h2>3. Cadastro e conta</h2><p>A anunciante deve informar dados verdadeiros, manter a senha em sigilo e confirmar o e-mail. Cada conta pode manter um anúncio ativo.</p>
 <h2>4. Teste grátis de ${TRIAL_DAYS} dias</h2><p>O primeiro anúncio tem ${TRIAL_DAYS} dias gratuitos, concedidos uma única vez por pessoa. Para impedir abusos, verificamos conta, e-mail, telefone, aparelho e rede. Tentativas de burlar o limite resultam em bloqueio.</p>
-<h2>5. Planos, prazos e exclusão</h2><p>Os planos pagos acrescentam dias ao prazo do anúncio, contados pelo horário oficial do servidor (Brasília). Ao fim do prazo, o anúncio sai do ar; se nenhum plano for contratado durante a carência, o perfil e suas mídias são excluídos definitivamente. Pagamentos estornados ou contestados removem os dias concedidos.</p>
+<h2>5. Planos, prazos e exclusão</h2><p>Os planos pagos acrescentam dias ao prazo do anúncio, contados pelo horário oficial do servidor (Brasília). Ao fim do prazo, o anúncio sai do ar e fica guardado até a contratação de um plano. A anunciante pode excluir o anúncio e suas mídias a qualquer momento pelo painel. Pagamentos estornados ou contestados removem os dias concedidos.</p>
 <h2>6. Conteúdo proibido</h2><ul><li>Qualquer referência a menores de idade.</li><li>Exploração, coerção, tráfico de pessoas ou anúncios em nome de terceiros.</li><li>Drogas ilícitas, armas, violência ou apologia ao crime.</li><li>Fotos de outra pessoa ou montagens enganosas.</li><li>Pedidos de pagamento antecipado ou qualquer tipo de golpe.</li><li>Links, spam ou contatos fora dos campos próprios.</li></ul>
 <h2>7. Moderação</h2><p>Podemos editar, ocultar, suspender ou excluir anúncios que violem estes termos, sem aviso prévio e sem reembolso em casos de violação.</p>
 <h2>8. Responsabilidades</h2><p>Os usuários são responsáveis por suas interações. Recomendamos seguir o nosso <a href="/seguranca">guia de segurança</a>.</p>
@@ -345,7 +345,7 @@ ${HOME_FAQ.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p>
 <h2>2. Finalidades</h2><p>Exibir anúncios, controlar prazos e planos, prevenir fraudes (como uso repetido do teste grátis), cumprir obrigações legais e melhorar o site.</p>
 <h2>3. Bases legais</h2><p>Execução de contrato, legítimo interesse (segurança e prevenção a fraudes), cumprimento de obrigação legal e consentimento, quando aplicável.</p>
 <h2>4. Compartilhamento</h2><p>Usamos provedores essenciais: Google Firebase (contas e banco de dados), Cloudinary (fotos e vídeos), Mercado Pago (pagamentos) e Vercel (hospedagem). Não vendemos dados pessoais.</p>
-<h2>5. Retenção</h2><p>Anúncios vencidos e não renovados são excluídos com suas mídias. Registros de pagamento e de segurança são mantidos pelo prazo legal. Hashes do teste grátis são mantidos para impedir abusos.</p>
+<h2>5. Retenção</h2><p>Anúncios vencidos ficam fora do ar e guardados até a renovação ou até a anunciante pedir a exclusão pelo painel, quando são excluídos com suas mídias. Registros de pagamento e de segurança são mantidos pelo prazo legal. Hashes do teste grátis são mantidos para impedir abusos.</p>
 <h2>6. Seus direitos</h2><p>Você pode acessar, corrigir e excluir seus dados. A exclusão completa da conta está disponível no painel, em "Minha conta". Para outros pedidos, use a página de <a href="/contato">contato</a>.</p>
 <h2>7. Segurança</h2><p>Aplicamos criptografia em trânsito (HTTPS), regras de acesso por usuário, limite de tentativas e registro de auditoria das ações administrativas.</p>
 <h2>8. Cookies</h2><p>Veja a <a href="/politica-de-cookies">Política de Cookies</a>.</p>`,
@@ -508,6 +508,8 @@ export function generate() {
   write('robots.txt', `# Musa Privé — robots.txt
 User-agent: *
 Allow: /
+# O Google precisa ler a vitrine para ver as fotos da página inicial
+Allow: /api/vitrine
 Disallow: /api/
 Disallow: /*?painel=
 Disallow: /*?pagamento=
