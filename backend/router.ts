@@ -6,6 +6,7 @@ import { runExpiry } from './handlers/cron.js';
 import { adminAction, adminStats } from './handlers/admin.js';
 import { sitemapProfiles, sitemapProfilesTxt, renderProfile } from './handlers/seo.js';
 import { time, location, health } from './handlers/misc.js';
+import { renderCity } from './handlers/city.js';
 import { vitrine, postsApi, setAvailability, refreshAi, shareKit, shortLink, renderBlog } from './handlers/growth.js';
 
 type Handler = (req: Req, res: Res) => Promise<any>;
@@ -59,6 +60,7 @@ export async function handle(req: Req, res: Res) {
     if (p.startsWith('/perfil/')) return await renderProfile(req, res);
     if (p === '/novidades' || p.startsWith('/novidades/')) return await renderBlog(req, res);
     if (p.startsWith('/m/')) return await shortLink(req, res);
+    if (p.startsWith('/acompanhantes/')) return await renderCity(req, res);
     applyApiHeaders(req, res);
     if (method === 'OPTIONS') return res.status(204).end();
     const h = routes[`${method} ${p}`];

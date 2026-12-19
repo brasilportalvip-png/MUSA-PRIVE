@@ -493,7 +493,10 @@ export function generate() {
       warnings++;
       console.warn(`[yoast] ${p.path}: ${issues.join('; ')}`);
     }
-    write(`${p.path.replace(/^\//, '')}.html`, layout(p));
+    // Páginas de cidade: o modelo fica em /seo/cidades e o servidor publica em /acompanhantes/{cidade}
+    // já com os perfis da cidade no HTML (o Google vê as musas sem precisar rodar JavaScript).
+    const rel = p.path.startsWith('/acompanhantes/') ? `seo/cidades/${p.path.slice('/acompanhantes/'.length)}` : p.path.replace(/^\//, '');
+    write(`${rel}.html`, layout(p));
   }
 
   // 404
@@ -511,6 +514,7 @@ Allow: /
 # O Google precisa ler a vitrine para ver as fotos da página inicial
 Allow: /api/vitrine
 Disallow: /api/
+Disallow: /seo/cidades/
 Disallow: /*?painel=
 Disallow: /*?pagamento=
 Disallow: /*?admin=

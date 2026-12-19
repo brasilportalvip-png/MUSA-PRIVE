@@ -43,6 +43,7 @@ async function start() {
   app.get(/^\/perfil\//, (req, res) => handle(req as any, res as any));
   app.get(/^\/(novidades)(\/.*)?$/, (req, res) => handle(req as any, res as any));
   app.get(/^\/m\//, (req, res) => handle(req as any, res as any));
+  app.get(/^\/acompanhantes\/[a-z0-9-]+\/?$/, (req, res) => handle(req as any, res as any));
   app.get(['/sitemap-perfis.xml', '/sitemap-completo.txt'], (req, res) => handle(req as any, res as any));
 
   if (!isProd) {
