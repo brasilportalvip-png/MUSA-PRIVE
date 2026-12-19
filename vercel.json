@@ -60,6 +60,10 @@
       "destination": "/acompanhantes.html"
     },
     {
+      "source": "/acompanhantes/:cidade",
+      "destination": "/api/router?__path=acompanhantes/:cidade"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/router?__path=api/:path*"
     },

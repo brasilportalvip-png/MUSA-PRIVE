@@ -4,6 +4,7 @@ Allow: /
 # O Google precisa ler a vitrine para ver as fotos da página inicial
 Allow: /api/vitrine
 Disallow: /api/
+Disallow: /seo/cidades/
 Disallow: /*?painel=
 Disallow: /*?pagamento=
 Disallow: /*?admin=
