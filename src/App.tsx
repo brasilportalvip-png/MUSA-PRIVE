@@ -12,6 +12,7 @@ import SpecialTarotPlan, { SpecialOrderReturn } from './components/SpecialTarotP
 import Shorts from './components/Shorts';
 import AuthModal from './components/AuthModal';
 import CreateAdForm from './components/CreateAdForm';
+import AgeGate from './components/AgeGate';
 import UserDashboard from './components/UserDashboard';
 import AdminDashboard from './components/AdminDashboard';
 import ProfileModal from './components/ProfileModal';
@@ -316,6 +317,7 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen font-sans selection:bg-musa-gold selection:text-black">
+      <AgeGate />
       <Sidebar onNavigateHome={goHome} onShowPricing={() => setView('pricing')} onShowCreateAd={startCreate} onOpenDashboard={() => setShowDash(true)} onJump={jump} currentTab={showDash ? 'dashboard' : view} />
 
       <div className="flex-1 flex flex-col min-h-screen min-w-0">
