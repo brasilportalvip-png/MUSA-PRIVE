@@ -49,7 +49,7 @@ export default function AdminDashboard({ onClose, onOpenProfile, onEditProfile }
       setMsg(
         action === 'runExpiry' ? `Rotina executada: ${r.restored || 0} devolvidos ao ar, ${r.migrated} migrados, ${r.expired} vencidos (escondidos, nada apagado).`
         : action === 'indexnow' ? `${r.sent} URLs enviadas ao Bing/IndexNow.`
-        : action === 'postNow' ? (r.skipped ? `O post de hoje já existe: /novidades/${r.slug}` : `Post do dia publicado (${r.angle}, ${r.source === 'ia' ? 'Musa IA' : 'texto-modelo'}): /novidades/${r.slug}${r.error ? ` — aviso da IA: ${r.error}` : ''}`)
+        : action === 'postNow' ? `${r.skipped ? `O post de hoje já existe: /novidades/${r.slug}` : `Post do dia publicado (${r.angle}, ${r.source === 'ia' ? 'Musa IA' : 'texto-modelo'}, ${r.coverInfo || 'capa'}): /novidades/${r.slug}${r.error ? ` — aviso da IA: ${r.error}` : ''}`}${r.covers ? ` · Capas em posts antigos: ${r.covers.done || 0}${r.covers.skipped ? ` (${r.covers.skipped})` : ''}${r.covers.notes?.length ? ` (${r.covers.notes.join('; ')})` : ''}` : ''}`
         : action === 'aiBackfill' ? `Musa IA: ${r.done} de ${r.pending} anúncios atualizados.`
         : action === 'aiRefresh' ? (r.source === 'ia' ? 'SEO do anúncio reescrito pela Musa IA.' : `SEO atualizado com texto-modelo${r.error ? ` (IA: ${r.error})` : ''}.`)
         : action === 'verify' && r.referralRewarded ? 'Verificado. A anunciante que indicou ganhou 3 dias de destaque.'

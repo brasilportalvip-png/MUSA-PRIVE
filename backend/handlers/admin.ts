@@ -5,7 +5,7 @@ import { PLANS, isPlanId, DAY_MS, toMillis, extendExpiry } from '../../shared/pl
 import { deleteProfileMedia } from './upload.js';
 import { expireNow } from './cron.js';
 import { pingIndexNow, allPublicUrls } from './seo.js';
-import { enrichProfileAi, generateDailyPost, backfillProfileAi, rewardReferral, invalidateVitrine } from './growth.js';
+import { enrichProfileAi, generateDailyPost, backfillProfileAi, rewardReferral, invalidateVitrine, backfillPostCovers } from './growth.js';
 
 /** Ações administrativas — todas registradas no auditlog. */
 export async function adminAction(req: Req, res: Res) {
@@ -62,7 +62,10 @@ export async function adminAction(req: Req, res: Res) {
       result = { ok: true, ...(await backfillProfileAi(10, Date.now() + 50_000)) };
       break;
     case 'postNow':
+      const t0 = Date.now();
       result = await generateDailyPost({ force: !!body.force });
+      // Aproveita para colocar capa nos posts antigos que ainda estão sem (sem passar do limite de 60 s da Vercel)
+      result.covers = await backfillPostCovers(8, Math.min(t0 + 45_000, Date.now() + 20_000)).catch((e: any) => ({ done: 0, notes: [e?.message || String(e)] }));
       break;
     case 'suspend':
       await getProfile();

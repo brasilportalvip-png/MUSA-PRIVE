@@ -82,9 +82,10 @@ export type StoreImage = (data: Buffer, contentType: string, name: string) => Pr
 const MAX_DOWNLOAD = 6 * 1024 * 1024;
 
 /** Busca a capa no Pixabay (busca segura), baixa a foto e guarda no Storage do site. */
-export async function findPixabayCover(p: CoverInput, usedIds: Set<number | string>, opts: { key?: string; fetcher?: typeof fetch; store: StoreImage; timeoutMs?: number }): Promise<PostCover | null> {
+export async function findPixabayCover(p: CoverInput, usedIds: Set<number | string>, opts: { key?: string; fetcher?: typeof fetch; store: StoreImage; timeoutMs?: number; notes?: string[] }): Promise<PostCover | null> {
   const key = (opts.key ?? process.env.PIXABAY_API_KEY ?? '').trim();
-  if (!key) return null;
+  const note = (m: string) => { if (opts.notes && opts.notes.length < 6 && !opts.notes.includes(m)) opts.notes.push(m); };
+  if (!key) { note('PIXABAY_API_KEY não está na Vercel (ou falta o Redeploy)'); return null; }
   const fetcher = opts.fetcher || fetch;
   for (const q of coverQueries(p)) {
     let data: any;
@@ -92,9 +93,10 @@ export async function findPixabayCover(p: CoverInput, usedIds: Set<number | stri
       const res = await fetcher(`https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&image_type=photo&orientation=horizontal&safesearch=true&per_page=30&lang=pt`, {
         signal: AbortSignal.timeout(opts.timeoutMs ?? 8000),
       });
-      if (!res.ok) continue;
+      if (!res.ok) { note(`Pixabay recusou a busca (HTTP ${res.status}${res.status === 400 ? ': chave inválida?' : ''})`); continue; }
       data = await res.json();
-    } catch {
+    } catch (e: any) {
+      note(`Pixabay não respondeu (${e?.name || 'erro'})`);
       continue;
     }
     const hits: any[] = Array.isArray(data?.hits) ? data.hits : [];
@@ -104,11 +106,12 @@ export async function findPixabayCover(p: CoverInput, usedIds: Set<number | stri
       try {
         const img = await fetcher(hit.largeImageURL, { signal: AbortSignal.timeout(opts.timeoutMs ?? 15000) });
         const type = (img.headers.get('content-type') || '').split(';')[0];
-        if (!img.ok || !/^image\/(jpeg|png|webp)$/.test(type)) continue;
+        if (!img.ok || !/^image\/(jpeg|png|webp)$/.test(type)) { note(`download da foto falhou (HTTP ${img.status} ${type})`); continue; }
         const buf = Buffer.from(await img.arrayBuffer());
         if (!buf.length || buf.length > MAX_DOWNLOAD) continue;
         const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
-        const url = await opts.store(buf, type, `pixabay-${hit.id}.${ext}`);
+        let url: string;
+        try { url = await opts.store(buf, type, `pixabay-${hit.id}.${ext}`); } catch (e: any) { note(`não consegui guardar no Firebase Storage: ${String(e?.message || e).slice(0, 140)}`); return null; }
         const w0 = Number(hit.imageWidth) || 1280; const h0 = Number(hit.imageHeight) || 853;
         const width = Math.min(1280, w0); const height = Math.round((h0 * width) / w0);
         const scene = String(hit.tags || '').split(',').slice(0, 3).map((t: string) => t.trim()).filter(Boolean).join(', ');
@@ -120,10 +123,12 @@ export async function findPixabayCover(p: CoverInput, usedIds: Set<number | stri
           creditUrl: typeof hit.pageURL === 'string' && hit.pageURL.startsWith('https://pixabay.com/') ? hit.pageURL : 'https://pixabay.com',
           sourceUrl: 'https://pixabay.com',
         };
-      } catch {
+      } catch (e: any) {
+        note(`download da foto falhou (${e?.name || 'erro'})`);
         continue;
       }
     }
   }
+  note('nenhuma foto encontrada no Pixabay para este assunto');
   return null;
 }

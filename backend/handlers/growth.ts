@@ -307,10 +307,10 @@ const coverKey = (c?: PostCover | null) => (c?.id != null && c.provider !== 'sit
 const usedCovers = (posts: StoredPost[]) => new Set<string>(posts.map((p) => coverKey(p.cover)).filter((x): x is string => !!x));
 const hasCoverSource = () => !!(process.env.PIXABAY_API_KEY || process.env.PEXELS_API_KEY);
 
-async function coverFor(post: { angle: string; focus: string; citySlug?: string | null; bairro?: string | null; category?: string | null }, used: Set<string>) {
+async function coverFor(post: { angle: string; focus: string; citySlug?: string | null; bairro?: string | null; category?: string | null }, used: Set<string>, notes: string[] = []) {
   const city = post.citySlug ? CITY_BY_SLUG[post.citySlug] : null;
   const input = { angle: post.angle, focus: post.focus, cityName: city?.name || null, bairro: post.bairro, category: post.category };
-  const pix = await findPixabayCover(input, used, { store: (buf, type, name) => storePublicImage(buf, type, `posts/capas/${name}`) }).catch(() => null);
+  const pix = await findPixabayCover(input, used, { notes, store: (buf, type, name) => storePublicImage(buf, type, `posts/capas/${name}`) }).catch((e: any) => { notes.push(`erro na capa: ${e?.message || e}`); return null; });
   if (pix) return pix;
   const pexelsUsed = new Set<number | string>([...used].filter((k) => k.startsWith('pexels:')).map((k) => Number(k.slice(7))));
   return findPexelsCover(input, pexelsUsed).catch(() => null);
@@ -318,20 +318,21 @@ async function coverFor(post: { angle: string; focus: string; citySlug?: string 
 
 /** Posts antigos sem capa ganham uma (até `limit` por rodada). */
 export async function backfillPostCovers(limit = 6, deadlineMs = Date.now() + 20_000) {
-  if (!hasCoverSource()) return { skipped: 'sem PIXABAY_API_KEY' };
+  if (!hasCoverSource()) return { done: 0, skipped: 'sem PIXABAY_API_KEY' };
+  const notes: string[] = [];
   const posts = await listPosts(60);
   const used = usedCovers(posts);
   let done = 0;
   for (const p of posts) {
     if (done >= limit || Date.now() > deadlineMs) break;
     if (p.cover && p.cover.provider !== 'site') continue;
-    const cover = await coverFor(p, used);
-    if (!cover) continue;
+    const cover = await coverFor(p, used, notes);
+    if (!cover) break; // mesmo motivo para todos: não insiste
     used.add(coverKey(cover)!);
     await getDb().collection('posts').doc(p.id).update({ cover });
     done++;
   }
-  return { done };
+  return { done, notes };
 }
 
 export async function listPosts(limit = 30): Promise<StoredPost[]> {
@@ -382,7 +383,8 @@ export async function generateDailyPost(opts: { force?: boolean; nowMs?: number;
 
   const slug = postSlug(plan);
   const recentUsed = usedCovers(await listPosts(60).catch(() => []));
-  const cover = await coverFor({ angle: plan.angle, focus: plan.focus, citySlug: plan.city?.slug || null, bairro: plan.bairro || null, category: plan.category || null }, recentUsed);
+  const coverNotes: string[] = [];
+  const cover = await coverFor({ angle: plan.angle, focus: plan.focus, citySlug: plan.city?.slug || null, bairro: plan.bairro || null, category: plan.category || null }, recentUsed, coverNotes);
   const doc: Omit<StoredPost, 'id'> = {
     ...content,
     slug,
@@ -403,7 +405,8 @@ export async function generateDailyPost(opts: { force?: boolean; nowMs?: number;
   };
   await ref.set(stripUndefined({ ...doc, error }));
   pingIndexNow([`${siteUrl()}/novidades/${slug}`, `${siteUrl()}/novidades`]);
-  return { ok: true, date, slug, angle: plan.angle, source, error };
+  const coverInfo = cover ? `capa do ${cover.provider === 'pixabay' ? 'Pixabay' : 'Pexels'}` : `capa padrão do site${coverNotes.length ? ` (${coverNotes.join('; ')})` : ''}`;
+  return { ok: true, date, slug, angle: plan.angle, source, error, coverInfo };
 }
 
 /** Rotina diária completa do marketing (chamada pelo cron e pelo admin). */
