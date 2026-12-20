@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import imageCompression from 'browser-image-compression';
 import { X, Camera, Video, ArrowRight, ArrowLeft, Trash2, Star, ChevronLeft, ChevronRight, Loader2, CheckCircle2, AlertTriangle, ShieldCheck, Sparkles, User, MapPin, Phone, Calendar } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { api, uploadMedia, ApiError } from '../lib/api';
@@ -8,6 +7,8 @@ import { TURNSTILE_SITE_KEY, TRIAL_DAYS } from '../constants';
 import { CITIES } from '../../shared/cities';
 import Turnstile from './Turnstile';
 import { MAX_TOUR_STOPS, todayBR } from '../../shared/tour';
+import { MAX_IMAGES, MAX_VIDEOS, isMidiaAntigaQuebrada, tipoDoArquivo } from '../../shared/media';
+import { prepararFoto, prepararVideo } from '../lib/prepareMedia';
 
 interface TourRow { citySlug: string; from: string; to: string }
 
@@ -43,7 +44,10 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
   const [turnstileToken, setTurnstileToken] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [tour, setTour] = useState<TourRow[]>([]);
+  const [avisoMidia, setAvisoMidia] = useState<string | null>(null);
   const startedAt = useRef(Date.now());
+  const mediaRef = useRef<MediaItem[]>([]);
+  mediaRef.current = media;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -60,10 +64,15 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
         location: initialData.location || '',
         services: initialData.services || [],
       });
+      // Fotos antigas do Cloudinary não abrem mais (conta bloqueada): saem da lista e liberam as vagas
+      const fotos: string[] = initialData.images || (initialData.image ? [initialData.image] : []);
+      const vids: string[] = initialData.videos || [];
+      const quebradas = [...fotos, ...vids].filter(isMidiaAntigaQuebrada).length;
       setMedia([
-        ...(initialData.images || (initialData.image ? [initialData.image] : [])).map((u: string) => ({ key: u, url: u, type: 'image' as const, status: 'done' as const, progress: 100 })),
-        ...(initialData.videos || []).map((u: string) => ({ key: u, url: u, type: 'video' as const, status: 'done' as const, progress: 100 })),
+        ...fotos.filter((u) => !isMidiaAntigaQuebrada(u)).map((u: string) => ({ key: u, url: u, type: 'image' as const, status: 'done' as const, progress: 100 })),
+        ...vids.filter((u) => !isMidiaAntigaQuebrada(u)).map((u: string) => ({ key: u, url: u, type: 'video' as const, status: 'done' as const, progress: 100 })),
       ]);
+      setAvisoMidia(quebradas ? `${quebradas === 1 ? '1 foto antiga não abria mais e foi tirada' : `${quebradas} fotos antigas não abriam mais e foram tiradas`}. Envie suas fotos de novo.` : null);
       setTour(Array.isArray(initialData.tour) ? initialData.tour.map((t: any) => ({ citySlug: t.citySlug, from: t.from, to: t.to })) : []);
       setAgeOk(true);
       setTermsOk(true);
@@ -71,6 +80,7 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
       setTour([]);
       setForm({ ...EMPTY });
       setMedia([]);
+      setAvisoMidia(null);
       setAgeOk(false);
       setTermsOk(false);
     }
@@ -81,6 +91,8 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
   const set = (k: keyof typeof EMPTY, v: any) => setForm((f) => ({ ...f, [k]: v }));
   const images = media.filter((m) => m.type === 'image');
   const videos = media.filter((m) => m.type === 'video');
+  // Foto com erro não ocupa vaga (pode ser excluída ou trocada)
+  const vagas = (tipo: 'image' | 'video', lista: MediaItem[]) => (tipo === 'image' ? MAX_IMAGES : MAX_VIDEOS) - lista.filter((m) => m.type === tipo && m.status !== 'error').length;
   const uploading = media.some((m) => m.status === 'uploading');
 
   /** Muda a ordem das fotos (a primeira é a capa), sem mexer nos vídeos. */
@@ -97,25 +109,38 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
   };
 
   const addFiles = async (files: FileList | null, type: 'image' | 'video') => {
-    if (!files) return;
-    for (const file of Array.from(files)) {
-      if (type === 'image' && (!file.type.startsWith('image/') || images.length + media.filter((m) => m.type === 'image' && m.status === 'uploading').length >= 8)) continue;
-      if (type === 'video' && (!file.type.startsWith('video/') || videos.length >= 2)) continue;
-      const key = `${Date.now()}-${Math.random()}`;
-      const preview = URL.createObjectURL(file);
-      setMedia((m) => [...m, { key, url: preview, type, status: 'uploading', progress: 2 }]);
-      try {
-        let f: File = file;
-        if (type === 'image') {
-          f = await imageCompression(file, { maxSizeMB: 1.2, maxWidthOrHeight: 1600, useWebWorker: true, fileType: 'image/webp' }).catch(() => file) as File;
+    if (!files || !files.length) return;
+    const todos = Array.from(files);
+    const certos = todos.filter((f) => tipoDoArquivo(f.name, f.type).kind === type);
+    const outros = todos.length - certos.length;
+    const livres = Math.max(0, vagas(type, mediaRef.current));
+    const vao = certos.slice(0, livres);
+    const sobra = certos.length - vao.length;
+    const avisos: string[] = [];
+    if (sobra > 0) avisos.push(`O limite é de ${type === 'image' ? `${MAX_IMAGES} fotos` : `${MAX_VIDEOS} vídeos`}: ${sobra === 1 ? '1 ficou' : `${sobra} ficaram`} de fora. Exclua alguma para trocar.`);
+    if (outros > 0) avisos.push(type === 'image' ? `${outros === 1 ? '1 arquivo não é foto' : `${outros} arquivos não são fotos`}: use o botão de vídeo para vídeos.` : `${outros === 1 ? '1 arquivo não é vídeo' : `${outros} arquivos não são vídeos`}: use o botão de fotos para fotos.`);
+    setAvisoMidia(avisos.length ? avisos.join(' ') : null);
+    const itens = vao.map((file) => ({ file, key: `${Date.now()}-${Math.random()}`, preview: URL.createObjectURL(file) }));
+    setMedia((m) => [...m, ...itens.map(({ key, preview }) => ({ key, url: preview, type, status: 'uploading' as const, progress: 2 }))]);
+    // Envia 2 de cada vez: rápido sem travar o celular
+    const fila = [...itens];
+    const trabalhar = async () => {
+      for (let it = fila.shift(); it; it = fila.shift()) {
+        const { file, key, preview } = it;
+        try {
+          let f: File = file;
+          let tipo: string | undefined;
+          if (type === 'image') f = await prepararFoto(file);
+          else ({ file: f, contentType: tipo } = prepararVideo(file));
+          const url = await uploadMedia(f, type, (p) => setMedia((m) => m.map((x) => (x.key === key ? { ...x, progress: p } : x))), tipo);
+          setMedia((m) => m.map((x) => (x.key === key ? { ...x, url, status: 'done', progress: 100 } : x)));
+          URL.revokeObjectURL(preview);
+        } catch (e: any) {
+          setMedia((m) => m.map((x) => (x.key === key ? { ...x, status: 'error', error: e?.message || 'Falha no envio' } : x)));
         }
-        const url = await uploadMedia(f, type, (p) => setMedia((m) => m.map((x) => (x.key === key ? { ...x, progress: p } : x))));
-        setMedia((m) => m.map((x) => (x.key === key ? { ...x, url, status: 'done', progress: 100 } : x)));
-        URL.revokeObjectURL(preview);
-      } catch (e: any) {
-        setMedia((m) => m.map((x) => (x.key === key ? { ...x, status: 'error', error: e?.message || 'Falha no envio' } : x)));
       }
-    }
+    };
+    await Promise.all([trabalhar(), trabalhar()]);
   };
 
   const validateStep = (s: number): string | null => {
@@ -237,8 +262,9 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
           {step === 2 && (
             <div className="space-y-6">
               <div>
-                <p className="text-sm text-gray-300 mb-1">Fotos ({images.length}/8) — a primeira é a capa. Use fotos reais e recentes.</p>
-                <p className="text-[11px] text-gray-500 mb-3">Toque na ⭐ para escolher a capa, nas setas para mudar a ordem e na lixeira para excluir. A capa aparece na vitrine e no Google: prefira uma foto sem nudez nela.</p>
+                {avisoMidia && <p role="status" data-testid="aviso-midia" className="mb-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">{avisoMidia}</p>}
+                <p className="text-sm text-gray-300 mb-1">Fotos ({images.filter((m) => m.status !== 'error').length}/{MAX_IMAGES}) — a primeira é a capa. Use fotos reais e recentes.</p>
+                <p className="text-[11px] text-gray-500 mb-3">Pode escolher várias de uma vez, de qualquer tipo e tamanho: o site arruma sozinho. Toque na ⭐ para escolher a capa, nas setas para mudar a ordem e na lixeira para excluir. A capa aparece na vitrine e no Google: prefira uma foto sem nudez nela.</p>
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
                   {images.map((m, i) => (
                     <Thumb key={m.key} m={m} cover={i === 0} onRemove={() => setMedia((x) => x.filter((y) => y.key !== m.key))}
@@ -246,22 +272,22 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
                       onLeft={i > 0 ? () => moveImage(m.key, i - 1) : undefined}
                       onRight={i < images.length - 1 ? () => moveImage(m.key, i + 1) : undefined} />
                   ))}
-                  {images.length < 8 && (
+                  {vagas('image', media) > 0 && (
                     <label className="aspect-[3/4] rounded-2xl border-2 border-dashed border-white/15 hover:border-musa-gold/60 hover:bg-musa-gold/5 cursor-pointer grid place-items-center text-center text-xs text-gray-400 transition-colors">
                       <span><Camera className="mx-auto mb-1 text-musa-gold" /> Adicionar</span>
-                      <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addFiles(e.target.files, 'image'); e.target.value = ''; }} />
+                      <input type="file" accept="image/*,.heic,.heif" multiple className="hidden" onChange={(e) => { addFiles(e.target.files, 'image'); e.target.value = ''; }} />
                     </label>
                   )}
                 </div>
               </div>
               <div>
-                <p className="text-sm text-gray-300 mb-3">Vídeos curtos ({videos.length}/2) — aparecem em Musa Shorts.</p>
+                <p className="text-sm text-gray-300 mb-3">Vídeos curtos ({videos.filter((m) => m.status !== 'error').length}/{MAX_VIDEOS}) — aparecem em Musa Shorts. MP4 ou MOV, até 150 MB (cerca de 1 minuto).</p>
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
                   {videos.map((m) => <Thumb key={m.key} m={m} onRemove={() => setMedia((x) => x.filter((y) => y.key !== m.key))} />)}
-                  {videos.length < 2 && (
+                  {vagas('video', media) > 0 && (
                     <label className="aspect-[3/4] rounded-2xl border-2 border-dashed border-white/15 hover:border-musa-pink/60 cursor-pointer grid place-items-center text-center text-xs text-gray-400">
                       <span><Video className="mx-auto mb-1 text-musa-pink" /> Adicionar vídeo</span>
-                      <input type="file" accept="video/mp4,video/quicktime,video/webm" className="hidden" onChange={(e) => { addFiles(e.target.files, 'video'); e.target.value = ''; }} />
+                      <input type="file" accept="video/*" multiple className="hidden" onChange={(e) => { addFiles(e.target.files, 'video'); e.target.value = ''; }} />
                     </label>
                   )}
                 </div>
@@ -325,7 +351,7 @@ export default function CreateAdForm({ isOpen, onClose, onComplete, initialData,
                 <div>
                   <p className="font-bold text-lg">{form.name || 'Seu nome'}, {form.age}</p>
                   <p className="text-sm text-gray-400">{CITIES.find((c) => c.slug === form.city)?.name || form.location} {form.neighborhood && `• ${form.neighborhood}`}</p>
-                  <p className="text-xs text-gray-500 mt-1">{images.length} foto(s) • {videos.length} vídeo(s)</p>
+                  <p className="text-xs text-gray-500 mt-1">{images.filter((m) => m.status === 'done').length} foto(s) • {videos.filter((m) => m.status === 'done').length} vídeo(s)</p>
                 </div>
               </div>
               <label className="flex items-start gap-3 text-sm text-gray-300 cursor-pointer">

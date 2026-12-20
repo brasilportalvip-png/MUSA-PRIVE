@@ -38,14 +38,14 @@ export async function api<T = any>(path: string, opts: { method?: 'GET' | 'POST'
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' };
 
 /** Envio direto ao Firebase Storage, na pasta da própria anunciante (com barra de progresso). */
-export async function uploadMedia(file: File, type: 'image' | 'video', onProgress?: (pct: number) => void): Promise<string> {
+export async function uploadMedia(file: File, type: 'image' | 'video', onProgress?: (pct: number) => void, tipo?: string): Promise<string> {
   const user = auth.currentUser;
   if (!user) throw new ApiError('Entre na sua conta para enviar fotos.', 401);
   const max = type === 'video' ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
   if (file.size > max) throw new ApiError(`Arquivo muito grande (máx. ${Math.round(max / 1024 / 1024)} MB).`, 413);
-  const contentType = file.type || (type === 'video' ? 'video/mp4' : 'image/jpeg');
+  const contentType = tipo || file.type || (type === 'video' ? 'video/mp4' : 'image/jpeg');
   const ext = EXT[contentType];
-  if (!ext || !contentType.startsWith(type)) throw new ApiError(type === 'video' ? 'Envie o vídeo em MP4, MOV ou WEBM.' : 'Envie a foto em JPG, PNG ou WEBP (foto HEIC do iPhone: abra no celular e escolha "Mais compatível" ou tire um print).', 415);
+  if (!ext || !contentType.startsWith(type)) throw new ApiError(type === 'video' ? 'Envie o vídeo em MP4, MOV ou WEBM.' : 'Não consegui abrir esta foto. Tire um print dela e envie o print.', 415);
   const name = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
   const task = uploadBytesResumable(storageRef(storage, `${MEDIA_FOLDER}/${user.uid}/${name}`), file, { contentType, cacheControl: 'public, max-age=31536000' });
   return new Promise((resolve, reject) => {
