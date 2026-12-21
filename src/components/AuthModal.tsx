@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import {
   auth, db, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile,
-  sendEmailVerification, sendPasswordResetEmail,
+  enviarConfirmacaoEmail, sendPasswordResetEmail,
 } from '../lib/firebase';
 import Logo from './Logo';
 
@@ -30,6 +30,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: { 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  // E-mail que já tem conta (inclusive conta antiga ou esquecida): ajuda a entrar ou recuperar a senha.
+  const [contaExistente, setContaExistente] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', password: '', terms: false, website: '' });
 
   if (!isOpen) return null;
@@ -40,6 +42,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: { 
     setLoading(true);
     setError(null);
     setInfo(null);
+    setContaExistente(false);
     try {
       if (mode === 'login') {
         await signInWithEmailAndPassword(auth, form.email.trim(), form.password);
@@ -58,11 +61,15 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: { 
           createdAt: serverTimestamp(),
           acceptedTermsAt: serverTimestamp(),
         });
-        await sendEmailVerification(cred.user).catch(() => {});
+        await enviarConfirmacaoEmail(cred.user).catch(() => {});
         setInfo('Conta criada! Enviamos um e-mail de confirmação — confirme para publicar seu anúncio.');
         setTimeout(onClose, 2200);
       }
     } catch (err: any) {
+      if (err?.code === 'auth/email-already-in-use') {
+        setContaExistente(true);
+        return;
+      }
       setError(ERRORS[err?.code] || (err?.code ? `Não foi possível concluir (${err.code}). Tente novamente.` : err?.message) || 'Não foi possível concluir. Tente novamente.');
     } finally {
       setLoading(false);
@@ -86,6 +93,36 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: { 
 
         <form onSubmit={submit} className="p-8 pt-5 space-y-4" noValidate>
           {error && <div className="p-3.5 bg-red-500/10 border border-red-500/30 rounded-2xl flex items-center gap-2 text-red-400 text-sm"><AlertCircle size={17} className="shrink-0" /> {error}</div>}
+          {contaExistente && (
+            <div className="p-4 bg-musa-gold/10 border border-musa-gold/40 rounded-2xl text-sm text-gray-200 space-y-3" data-testid="conta-existente">
+              <p className="font-bold text-musa-gold">Este e-mail já tem uma conta na Musa Privé.</p>
+              <p>Pode ser uma conta que você criou antes e esqueceu. Use a mesma conta: seus dados e seu anúncio continuam lá.</p>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button type="button" onClick={() => { setContaExistente(false); setMode('login'); }} className="flex-1 px-4 py-2.5 rounded-full bg-musa-gold text-black text-xs font-black uppercase tracking-widest">Entrar com este e-mail</button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={async () => {
+                    setLoading(true);
+                    try {
+                      await sendPasswordResetEmail(auth, form.email.trim());
+                      setContaExistente(false);
+                      setMode('login');
+                      setInfo(`Enviamos um link para ${form.email.trim()} criar uma senha nova. Confira a caixa de entrada e o spam, troque a senha e entre aqui.`);
+                    } catch (e: any) {
+                      setError(ERRORS[e?.code] || 'Não consegui enviar agora. Tente de novo em alguns minutos.');
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
+                  className="flex-1 px-4 py-2.5 rounded-full border border-musa-gold text-musa-gold text-xs font-black uppercase tracking-widest"
+                >
+                  Esqueci a senha
+                </button>
+              </div>
+              <p className="text-xs text-gray-400">Depois de entrar, se o e-mail ainda não estiver confirmado, o painel mostra o botão para reenviar a confirmação.</p>
+            </div>
+          )}
           {info && <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-center gap-2 text-emerald-300 text-sm"><CheckCircle2 size={17} className="shrink-0" /> {info}</div>}
 
           <input type="text" name="website" tabIndex={-1} autoComplete="off" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} className="hidden" aria-hidden="true" />

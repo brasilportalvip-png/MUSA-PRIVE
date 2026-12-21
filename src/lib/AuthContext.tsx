@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { auth, db } from './firebase';
+import { auth, db, atualizarContaConfirmada } from './firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { doc, onSnapshot, DocumentData } from 'firebase/firestore';
 import { api } from './api';
@@ -11,6 +11,8 @@ interface AuthContextType {
   loading: boolean;
   logout: () => Promise<void>;
   refreshMe: () => Promise<void>;
+  /** Relê a conta: se o e-mail já foi confirmado, libera na hora (true). */
+  checarEmail: () => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -20,6 +22,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<DocumentData | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
+  // Muda quando a conta é relida (ex.: e-mail confirmado), para a tela mostrar o estado novo.
+  const [, setVersao] = useState(0);
 
   useEffect(() => {
     return onAuthStateChanged(auth, (u) => {
@@ -58,6 +62,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return unsub;
   }, [user, refreshMe]);
 
+  const checarEmail = useCallback(async () => {
+    if (!auth.currentUser) return false;
+    const ok = await atualizarContaConfirmada().catch(() => false);
+    setVersao((v) => v + 1);
+    if (ok) await refreshMe();
+    return ok;
+  }, [refreshMe]);
+
+  // Quem confirmou o e-mail em outra aba ou no app de e-mail e voltou: o site reconhece sozinho.
+  useEffect(() => {
+    if (!user || user.emailVerified) return;
+    const aoVoltar = () => {
+      if (document.visibilityState === 'visible') void checarEmail();
+    };
+    document.addEventListener('visibilitychange', aoVoltar);
+    window.addEventListener('focus', aoVoltar);
+    return () => {
+      document.removeEventListener('visibilitychange', aoVoltar);
+      window.removeEventListener('focus', aoVoltar);
+    };
+  }, [user, checarEmail]);
+
   const logout = async () => {
     try {
       await auth.signOut();
@@ -67,7 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, profile, isAdmin, loading, logout, refreshMe }}>
+    <AuthContext.Provider value={{ user, profile, isAdmin, loading, logout, refreshMe, checarEmail }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,4 +1,4 @@
-import { auth, storage } from './firebase';
+import { auth, storage, atualizarContaConfirmada } from './firebase';
 import { ref as storageRef, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { MEDIA_FOLDER, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES } from '../../shared/media';
 import { getDeviceId, getFingerprint } from './device';
@@ -11,6 +11,18 @@ export class ApiError extends Error {
 
 /** Chamada às rotas /api com token do Firebase + identificação do aparelho. */
 export async function api<T = any>(path: string, opts: { method?: 'GET' | 'POST'; body?: any; auth?: boolean } = {}): Promise<T> {
+  try {
+    return await apiUmaVez<T>(path, opts);
+  } catch (e) {
+    // Confirmou o e-mail mas a sessão ainda é a antiga: relê a conta, renova a sessão e tenta de novo uma vez.
+    if (e instanceof ApiError && e.code === 'EMAIL_NOT_VERIFIED' && auth.currentUser && (await atualizarContaConfirmada().catch(() => false))) {
+      return apiUmaVez<T>(path, opts);
+    }
+    throw e;
+  }
+}
+
+async function apiUmaVez<T>(path: string, opts: { method?: 'GET' | 'POST'; body?: any; auth?: boolean }): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (opts.auth !== false && auth.currentUser) {
