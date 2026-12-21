@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { collection, query, where, onSnapshot, doc, updateDoc, serverTimestamp, orderBy, limit } from 'firebase/firestore';
 import { useAuth } from '../lib/AuthContext';
-import { db, auth, sendEmailVerification, sendPasswordResetEmail, updateProfile } from '../lib/firebase';
+import { db, auth, enviarConfirmacaoEmail, sendPasswordResetEmail, updateProfile } from '../lib/firebase';
 import { api } from '../lib/api';
 import { useServerNow } from '../lib/serverTime';
 import Countdown from './Countdown';
@@ -23,7 +23,7 @@ interface Props {
 const PLAN_ICON: Record<PlanId, any> = { elite_seo: Crown, vip: Gem, turbo: Zap, free: Sparkles };
 
 export default function UserDashboard({ onClose, onEditProfile, onShowCreateAd, onOpenProfile }: Props) {
-  const { user, profile: userDoc, logout } = useAuth();
+  const { user, profile: userDoc, logout, checarEmail } = useAuth();
   const now = useServerNow();
   const [tab, setTab] = useState<'anuncio' | 'pagamentos' | 'conta'>('anuncio');
   const [ads, setAds] = useState<any[]>([]);
@@ -94,10 +94,27 @@ export default function UserDashboard({ onClose, onEditProfile, onShowCreateAd, 
     if (!auth.currentUser) return;
     setBusy('verify');
     try {
-      await sendEmailVerification(auth.currentUser);
-      setNotice({ type: 'ok', text: 'E-mail de confirmação reenviado. Confira também o spam.' });
+      await enviarConfirmacaoEmail(auth.currentUser);
+      setNotice({ type: 'ok', text: 'E-mail de confirmação reenviado. Confira também o spam. Depois de confirmar, toque em "Já confirmei".' });
     } catch {
       setNotice({ type: 'err', text: 'Aguarde alguns minutos para reenviar.' });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // "Já confirmei": relê a conta no Firebase; se confirmou, libera na hora (sem sair e entrar de novo).
+  const jaConfirmei = async () => {
+    setBusy('check');
+    try {
+      const ok = await checarEmail();
+      if (ok) {
+        setNotice({ type: 'ok', text: 'E-mail confirmado! Agora você já pode publicar seu anúncio.' });
+      } else {
+        setNotice({ type: 'err', text: 'Ainda não aparece confirmado. Abra o e-mail que enviamos, toque no link e volte aqui. Confira também o spam.' });
+      }
+    } catch {
+      setNotice({ type: 'err', text: 'Não consegui verificar agora. Confira sua internet e tente de novo.' });
     } finally {
       setBusy(null);
     }
@@ -144,7 +161,10 @@ export default function UserDashboard({ onClose, onEditProfile, onShowCreateAd, 
         {!user.emailVerified && (
           <div className="mb-6 p-4 rounded-2xl border border-orange-500/30 bg-orange-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-sm text-orange-200 flex items-center gap-2"><Mail size={16} /> Confirme seu e-mail para publicar e renovar anúncios.</p>
-            <button onClick={resendVerification} disabled={busy === 'verify'} className="text-xs font-black uppercase tracking-widest px-4 py-2 rounded-full bg-orange-500 text-black">Reenviar e-mail</button>
+            <div className="flex gap-2">
+              <button onClick={jaConfirmei} disabled={busy === 'check'} className="text-xs font-black uppercase tracking-widest px-4 py-2 rounded-full bg-emerald-500 text-black" data-testid="ja-confirmei">{busy === 'check' ? 'Verificando…' : 'Já confirmei'}</button>
+              <button onClick={resendVerification} disabled={busy === 'verify'} className="text-xs font-black uppercase tracking-widest px-4 py-2 rounded-full bg-orange-500 text-black">Reenviar e-mail</button>
+            </div>
           </div>
         )}
         {notice && (

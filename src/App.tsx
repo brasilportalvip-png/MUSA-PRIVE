@@ -44,7 +44,7 @@ function priceNumber(p?: string) {
 }
 
 export default function App() {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, checarEmail, loading: authLoading } = useAuth();
   const now = useServerNow();
   const nowMinute = Math.floor(now / 60000);
 
@@ -241,6 +241,26 @@ export default function App() {
     if (qs.get('painel')) user ? setShowDash(true) : (setIntent('dashboard'), setShowAuth('login'));
     if (qs.get('admin') && isAdmin) setShowAdmin(true);
   }, [user, isAdmin]);
+
+  // Volta do link de confirmação de e-mail (/?email-confirmado=1): avisa, libera a conta e leva a anunciar.
+  useEffect(() => {
+    if (authLoading) return; // espera saber se a pessoa já está logada
+    const qs = new URLSearchParams(location.search);
+    if (!qs.get('email-confirmado')) return;
+    qs.delete('email-confirmado');
+    history.replaceState(null, '', `${location.pathname}${qs.toString() ? `?${qs}` : ''}${location.hash}`);
+    if (user) {
+      void checarEmail().then((ok) => {
+        notify(ok ? 'E-mail confirmado! Agora você já pode publicar seu anúncio.' : 'Abra o link do e-mail de confirmação para liberar seu anúncio.');
+        if (ok) startCreate();
+      });
+    } else {
+      notify('E-mail confirmado! Entre na sua conta para publicar seu anúncio.');
+      setIntent('create');
+      setShowAuth('login');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, authLoading]);
 
   // Executa a intenção pendente depois do login
   useEffect(() => {
