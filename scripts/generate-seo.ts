@@ -235,7 +235,7 @@ ${plansHtml}
     description: 'Compare os planos para anunciantes da Musa Privé: Free por 45 dias, Turbo, VIP e Elite SEO. Pagamento por Pix ou cartão e dias somados ao seu prazo.',
     h1: 'Planos para <em>anunciantes</em>',
     focus: 'planos para anunciantes',
-    body: `<p class="lead">Conheça os <strong>planos para anunciantes</strong> da Musa Privé. Todo anúncio começa com ${TRIAL_DAYS} dias grátis; depois, você escolhe quanto destaque quer ter.</p>
+    body: `<p class="lead">Conheça os <strong>planos para anunciantes</strong> da Musa Privé. O primeiro anúncio de cada pessoa começa com ${TRIAL_DAYS} dias grátis (uma única vez); depois, você escolhe quanto destaque quer ter.</p>
 ${plansHtml}
 <h2>Como os dias são contados</h2>
 <p>O prazo é controlado pelo relógio oficial do servidor, no horário de Brasília. Ao contratar um plano antes do vencimento, os dias entram <strong>por cima</strong> do que ainda resta. Por exemplo: se faltam 10 dias e você contrata o VIP, passa a ter 40 dias.</p>
