@@ -30,8 +30,8 @@ export default function Header({ onShowPricing, onOpenAuth, onOpenDashboard, onO
       <div className="h-16 md:h-20 flex items-center justify-between px-4 md:px-6 lg:px-8 gap-4">
         <div className="flex items-center gap-10">
           <a href="/" onClick={(e) => { e.preventDefault(); onNavigateHome(); }} aria-label="Musa Privé — página inicial" className="hover:opacity-90 transition-opacity">
-            <Logo size="sm" className="md:hidden" />
-            <Logo className="hidden md:inline-flex lg:hidden" />
+            <span className="md:hidden"><Logo size="sm" /></span>
+            <span className="hidden md:inline lg:hidden"><Logo /></span>
           </a>
           <nav className="hidden lg:flex items-center gap-7" aria-label="Menu principal">
             <a href="/" onClick={(e) => { e.preventDefault(); onNavigateHome(); }} className="text-[13px] font-bold tracking-widest text-white hover:text-musa-gold transition-colors">INÍCIO</a>
