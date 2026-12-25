@@ -19,7 +19,7 @@ import {
   planDailyPost, buildPostPrompt, normalizePost, fallbackPost, postSlug, PostContent, PostPlan, SiteProfile, profilePath,
 } from '../aiText.js';
 import { pingIndexNow, profileUrl } from './seo.js';
-import { findPexelsCover, findPixabayCover, hasPeople, siteCover, type PostCover } from '../postImage.js';
+import { coverFits, findPexelsCover, findPixabayCover, hasPeople, siteCover, type PostCover } from '../postImage.js';
 import { storePublicImage } from './upload.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{6,64}$/;
@@ -296,12 +296,20 @@ export interface StoredPost extends PostContent {
   model?: string | null;
   createdAt: number;
   cover?: PostCover | null;
+  /** Já procurou foto com a conferência de lugar (não procura de novo todo dia). */
+  coverChecked?: boolean;
 }
 
-/** Capa do post: a do banco gratuito, ou a imagem padrão do site (todo post tem imagem). */
-export function postCover(post: Pick<StoredPost, 'cover' | 'focus' | 'title'>): PostCover {
+/** A foto gravada pode aparecer? Sem pessoas e da cidade do post (ou de lugar nenhum). */
+const goodPhoto = (post: Pick<StoredPost, 'cover' | 'focus' | 'citySlug'>) => {
   const c = post.cover;
-  return c?.url && !hasPeople(`${c.alt || ''} ${c.creditUrl || ''}`) ? c : siteCover(siteUrl(), post.focus || post.title);
+  return !!c?.url && c.provider !== 'site' && !hasPeople(`${c.alt || ''} ${c.creditUrl || ''}`)
+    && coverFits(c, post.focus || '', post.citySlug ? CITY_BY_SLUG[post.citySlug] : null);
+};
+
+/** Capa do post: a foto certa do banco gratuito, ou a arte do próprio site (todo post tem imagem). */
+export function postCover(post: Pick<StoredPost, 'cover' | 'focus' | 'title'> & { citySlug?: string | null }): PostCover {
+  return goodPhoto(post) ? post.cover! : siteCover(siteUrl(), post.focus || post.title, post.citySlug ? CITY_BY_SLUG[post.citySlug] : null);
 }
 
 const coverKey = (c?: PostCover | null) => (c?.id != null && c.provider !== 'site' ? `${c.provider}:${c.id}` : null);
@@ -310,7 +318,7 @@ const hasCoverSource = () => !!(process.env.PIXABAY_API_KEY || process.env.PEXEL
 
 async function coverFor(post: { angle: string; focus: string; citySlug?: string | null; bairro?: string | null; category?: string | null }, used: Set<string>, notes: string[] = []) {
   const city = post.citySlug ? CITY_BY_SLUG[post.citySlug] : null;
-  const input = { angle: post.angle, focus: post.focus, cityName: city?.name || null, bairro: post.bairro, category: post.category };
+  const input = { angle: post.angle, focus: post.focus, city, cityName: city?.name || null, bairro: post.bairro, category: post.category };
   const pix = await findPixabayCover(input, used, { notes, store: (buf, type, name) => storePublicImage(buf, type, `posts/capas/${name}`) }).catch((e: any) => { notes.push(`erro na capa: ${e?.message || e}`); return null; });
   if (pix) return pix;
   const pexelsUsed = new Set<number | string>([...used].filter((k) => k.startsWith('pexels:')).map((k) => Number(k.slice(7))));
@@ -326,11 +334,16 @@ export async function backfillPostCovers(limit = 6, deadlineMs = Date.now() + 20
   let done = 0;
   for (const p of posts) {
     if (done >= limit || Date.now() > deadlineMs) break;
-    if (p.cover && p.cover.provider !== 'site' && !hasPeople(`${p.cover.alt} ${p.cover.creditUrl || ''}`)) continue;
+    if (p.coverChecked || goodPhoto(p)) continue;
     const cover = await coverFor(p, used, notes);
-    if (!cover) break; // mesmo motivo para todos: não insiste
+    if (!cover) {
+      // Banco de fotos fora do ar, sem chave ou no limite: tenta outro dia. Sem foto certa: fica a arte do site.
+      if (!notes.length || notes.some((n) => !n.startsWith('nenhuma foto'))) break;
+      await getDb().collection('posts').doc(p.id).update({ cover: null, coverChecked: true });
+      continue;
+    }
     used.add(coverKey(cover)!);
-    await getDb().collection('posts').doc(p.id).update({ cover });
+    await getDb().collection('posts').doc(p.id).update({ cover, coverChecked: true });
     done++;
     await new Promise((r) => setTimeout(r, 1500)); // respeita o limite de downloads do Pixabay
   }
@@ -407,7 +420,7 @@ export async function generateDailyPost(opts: { force?: boolean; nowMs?: number;
   };
   await ref.set(stripUndefined({ ...doc, error }));
   pingIndexNow([`${siteUrl()}/novidades/${slug}`, `${siteUrl()}/novidades`]);
-  const coverInfo = cover ? `capa do ${cover.provider === 'pixabay' ? 'Pixabay' : 'Pexels'}` : `capa padrão do site${coverNotes.length ? ` (${coverNotes.join('; ')})` : ''}`;
+  const coverInfo = cover ? `capa do ${cover.provider === 'pixabay' ? 'Pixabay' : 'Pexels'}` : `capa própria do site${coverNotes.length ? ` (${coverNotes.join('; ')})` : ''}`;
   return { ok: true, date, slug, angle: plan.angle, source, error, coverInfo };
 }
 

@@ -29,6 +29,7 @@ import { InstallAppBanner } from './components/InstallAppButton';
 import { demoProfiles } from './lib/demo';
 import { servesCity, isAvailableNow, isBoosted, currentCitySlug } from '../shared/tour';
 import { distanceToCity } from '../shared/geo';
+import { avisoOnline, avisoNovas } from '../shared/avisos';
 
 interface PostSummary { slug: string; title: string; description: string; date: string; image?: string | null }
 
@@ -322,14 +323,17 @@ export default function App() {
   };
   const toggleFav = (id: string) => setFavorites((f) => { const n = new Set(f); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
-  const cityName = city !== 'all' ? CITY_BY_SLUG[city]?.name : detectedCity?.name;
+  const cityNow = city !== 'all' ? CITY_BY_SLUG[city] : detectedCity;
+  // Avisos sobre musas só entram quando existem musas de verdade na vitrine
+  const online = avisoOnline(publicProfiles);
+  const novas = avisoNovas(publicProfiles, nowMinute * 60000, cityNow);
   const ctaMessages: CtaMessage[] = useMemo(() => [
-    { emoji: '🔥', title: `${publicProfiles.filter((p) => p.online !== false).length || 'Várias'} musas online agora`, text: 'Veja quem está disponível e chame no WhatsApp.', action: () => jump('vitrine') },
+    ...(online ? [{ emoji: '🔥', title: online, text: 'Veja quem está disponível e chame no WhatsApp.', action: () => jump('vitrine') }] : []),
     { emoji: '👑', title: `Anuncie grátis por ${TRIAL_DAYS} dias`, text: 'Sem cartão. Seu perfil no ar em minutos.', action: startCreate },
-    { emoji: '✨', title: cityName ? `Novas musas em ${cityName}` : 'Novas musas chegaram hoje', text: 'Perfis recém-publicados e verificados.', action: () => { setCategory('new'); jump('vitrine'); } },
+    ...(novas ? [{ emoji: '✨', title: novas, text: 'Perfis recém-publicados.', action: () => { setCategory('new'); jump('vitrine'); } }] : []),
     { emoji: '💎', title: 'Perfis Elite recebem mais contatos', text: 'Topo da vitrine + página no Google.', action: () => setView('pricing') },
     { emoji: '🔒', title: 'Discrição total', text: 'Contato direto, sem intermediários e sem cadastro.', action: () => jump('vitrine') },
-  ], [publicProfiles, cityName, user, myProfile]);
+  ], [online, novas, user, myProfile]);
 
   const anyModal = !!(selected || showAuth || showCreate || showDash || showAdmin || processing);
   const totalShown = filtered.length;
@@ -362,7 +366,7 @@ export default function App() {
                 detectedCity={detectedCity}
                 onAnuncieAgora={startCreate}
                 onAdvancedSearch={setAdvanced}
-                totalActive={publicProfiles.filter((p) => p.online !== false).length}
+                aviso={online}
               />
               <Shorts profiles={publicProfiles} onOpen={openProfile} />
               <CategoryBar activeCategory={category} onCategoryChange={(c) => { setCategory(c); jump('vitrine'); }} />
@@ -387,7 +391,7 @@ export default function App() {
                 ) : totalShown === 0 ? (
                   <div className="text-center py-20 glass rounded-[2rem]">
                     <p className="text-lg text-gray-300 mb-2">Nenhuma musa encontrada com esses filtros.</p>
-                    <p className="text-sm text-gray-500 mb-6">Tente outra cidade ou limpe os filtros. Novos perfis entram todos os dias.</p>
+                    <p className="text-sm text-gray-500 mb-6">Tente outra cidade ou limpe os filtros.</p>
                     <button onClick={startCreate} className="px-7 py-3 rounded-full gradient-pink font-black text-sm uppercase tracking-widest">Seja a primeira a anunciar aqui</button>
                   </div>
                 ) : (

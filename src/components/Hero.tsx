@@ -19,12 +19,13 @@ interface HeroProps {
   detectedCity?: { slug: string; name: string } | null;
   onAnuncieAgora: () => void;
   onAdvancedSearch: (filters: AdvancedFilters | null) => void;
-  totalActive: number;
+  /** Quantas musas estão online; null quando não há nenhuma (o selo não aparece). */
+  aviso: string | null;
 }
 
 const EMPTY: AdvancedFilters = { neighborhood: '', minAge: '', maxAge: '', minPrice: '', maxPrice: '' };
 
-export default function Hero({ onSearch, onCityChange, city, detectedCity, onAnuncieAgora, onAdvancedSearch, totalActive }: HeroProps) {
+export default function Hero({ onSearch, onCityChange, city, detectedCity, onAnuncieAgora, onAdvancedSearch, aviso }: HeroProps) {
   const [q, setQ] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [filters, setFilters] = useState<AdvancedFilters>(EMPTY);
@@ -65,10 +66,10 @@ export default function Hero({ onSearch, onCityChange, city, detectedCity, onAnu
             aria-label="Entre e descubra as acompanhantes"
             className="absolute left-[62.4%] top-[90%] -translate-x-1/2 -translate-y-1/2 w-[20%] h-[6.5%] rounded-full hover:shadow-[0_0_40px_rgba(255,30,60,0.9)] transition-shadow"
           />
-          <div className="absolute top-3 left-3 md:top-5 md:left-5 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur border border-emerald-400/30 text-[10px] md:text-xs font-bold text-emerald-300">
+          {aviso && <div className="absolute top-3 left-3 md:top-5 md:left-5 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur border border-emerald-400/30 text-[10px] md:text-xs font-bold text-emerald-300">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            {totalActive > 0 ? `${totalActive} musas online agora` : 'Novas musas todos os dias'}
-          </div>
+            {aviso}
+          </div>}
         </motion.div>
       </section>
 
