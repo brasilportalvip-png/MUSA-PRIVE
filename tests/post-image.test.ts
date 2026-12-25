@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { coverQueries, findPexelsCover, findPixabayCover, hasPeople, siteCover } from '../backend/postImage';
-import { renderPostHtml } from '../backend/handlers/growth';
+import { existsSync } from 'node:fs';
+import { CITIES, CITY_BY_SLUG } from '../shared/cities';
+import { coverPlace, coverQueries, findPexelsCover, findPixabayCover, hasPeople, siteCover } from '../backend/postImage';
+import { postCover, renderPostHtml } from '../backend/handlers/growth';
 
 const photo = (id: number, extra: any = {}) => ({
   id, alt: 'Vista noturna da cidade', photographer: 'Ana Foto', photographer_url: 'https://www.pexels.com/@ana', url: `https://www.pexels.com/photo/${id}/`,
@@ -49,20 +51,20 @@ const basePost: any = {
 };
 
 test('todo post tem imagem: capa do Pexels com crédito, ou a imagem padrão do site', () => {
-  const withCover = renderPostHtml({ ...basePost, cover: { url: 'https://images.pexels.com/photos/2/a.jpeg', width: 1200, height: 627, alt: 'Acompanhantes em Palmas — noite', provider: 'pexels', id: 2, credit: 'Ana Foto', creditUrl: 'https://www.pexels.com/@ana', sourceUrl: 'https://www.pexels.com/photo/2/' } });
+  const withCover = renderPostHtml({ ...basePost, cover: { url: 'https://images.pexels.com/photos/2/a.jpeg', width: 1200, height: 627, alt: 'Acompanhantes em Palmas — noite', provider: 'pexels', lugar: 'cidade', id: 2, credit: 'Ana Foto', creditUrl: 'https://www.pexels.com/@ana', sourceUrl: 'https://www.pexels.com/photo/2/' } });
   assert.match(withCover, /<figure class="cover"><img src="https:\/\/images\.pexels\.com\/photos\/2\/a\.jpeg" alt="Acompanhantes em Palmas — noite" width="1200" height="627"/);
   assert.match(withCover, /<meta property="og:image" content="https:\/\/images\.pexels\.com\/photos\/2\/a\.jpeg">/);
   assert.match(withCover, /Foto: <a href="https:\/\/www\.pexels\.com\/@ana"[^>]*>Ana Foto<\/a> no <a/);
   assert.match(withCover, /"image":\{"@type":"ImageObject","url":"https:\/\/images\.pexels\.com\/photos\/2\/a\.jpeg"/);
   const without = renderPostHtml(basePost);
-  assert.match(without, /<figure class="cover"><img src="[^"]*\/og-image\.jpg" alt="Acompanhantes em Palmas — Musa Privé" width="1200" height="630"/);
+  assert.match(without, /<figure class="cover"><img src="[^"]*\/capas\/palmas-to\.jpg" alt="Acompanhantes em Palmas — Palmas, Musa Privé" width="1200" height="627"/);
   assert.doesNotMatch(without, /Pexels/);
   assert.equal(siteCover('https://x', 'f').provider, 'site');
 });
 
 test('Pixabay: busca segura, baixa a foto e guarda no Storage do site (sem link direto do Pixabay)', async () => {
   const calls: string[] = []; const stored: Array<[number, string, string]> = [];
-  const hit = (id: number, extra: any = {}) => ({ id, tags: 'cidade, noite, luzes', user: 'joao', pageURL: `https://pixabay.com/photos/x-${id}/`, largeImageURL: `https://pixabay.com/get/${id}.jpg`, imageWidth: 4000, imageHeight: 2667, ...extra });
+  const hit = (id: number, extra: any = {}) => ({ id, tags: 'cidade, noite, luzes', user: 'joao', pageURL: `https://pixabay.com/photos/cidade-noite-${id}/`, largeImageURL: `https://pixabay.com/get/${id}.jpg`, imageWidth: 4000, imageHeight: 2667, ...extra });
   const fetcher = (async (url: string) => {
     calls.push(url);
     if (url.startsWith('https://pixabay.com/api/')) {
@@ -82,13 +84,13 @@ test('Pixabay: busca segura, baixa a foto e guarda no Storage do site (sem link 
   assert.match(cover!.url, /^https:\/\/firebasestorage\.googleapis\.com\//);
   assert.equal(cover?.width, 1280); assert.equal(cover?.height, 853);
   assert.match(cover!.alt, /^Acompanhantes em Palmas — cidade, noite, luzes/);
-  assert.equal(cover?.creditUrl, 'https://pixabay.com/photos/x-6/');
+  assert.equal(cover?.creditUrl, 'https://pixabay.com/photos/cidade-noite-6/');
   assert.ok(!calls.includes('https://pixabay.com/get/5.jpg')); // já usada
   assert.equal(await findPixabayCover({ angle: 'cidade', focus: 'f' }, new Set(), { key: '', fetcher, store }), null);
 });
 
 test('post com capa do Pixabay mostra o crédito do Pixabay', () => {
-  const html = renderPostHtml({ ...basePost, cover: { url: 'https://firebasestorage.googleapis.com/v0/b/b/o/posts%2Fcapas%2Fpixabay-6.jpg?alt=media', width: 1280, height: 853, alt: 'a', provider: 'pixabay', id: 6, credit: 'joao', creditUrl: 'https://pixabay.com/photos/x-6/', sourceUrl: 'https://pixabay.com' } });
+  const html = renderPostHtml({ ...basePost, cover: { url: 'https://firebasestorage.googleapis.com/v0/b/b/o/posts%2Fcapas%2Fpixabay-6.jpg?alt=media', width: 1280, height: 853, alt: 'a', provider: 'pixabay', lugar: 'cidade', id: 6, credit: 'joao', creditUrl: 'https://pixabay.com/photos/x-6/', sourceUrl: 'https://pixabay.com' } });
   assert.match(html, /Foto: <a href="https:\/\/pixabay\.com\/photos\/x-6\/"[^>]*>joao<\/a> no <a href="https:\/\/pixabay\.com"[^>]*>Pixabay<\/a>/);
 });
 
@@ -114,7 +116,7 @@ test('nunca foto de pessoa: o caso real do post de Palmas é barrado', async () 
   // capa antiga com pessoa não aparece mais no post
   const html = renderPostHtml({ ...basePost, cover: { url: 'https://firebasestorage.googleapis.com/x/pixabay-10176799.jpg', width: 1280, height: 640, alt: 'f', provider: 'pixabay', id: 10176799, credit: 'x', creditUrl: 'https://pixabay.com/pt/photos/mulher-modelo-loira-retrato-luxo-10176799/', sourceUrl: 'https://pixabay.com' } });
   assert.doesNotMatch(html, /10176799/);
-  assert.match(html, /og-image\.jpg/);
+  assert.match(html, /capas\/palmas-to\.jpg/);
 });
 
 test('limite 429 na imagem grande: usa a versão menor do próprio Pixabay', async () => {
@@ -127,4 +129,34 @@ test('limite 429 na imagem grande: usa a versão menor do próprio Pixabay', asy
   const cover = await findPixabayCover({ angle: 'cidade', focus: 'f', cityName: 'X' }, new Set(), { key: 'k', fetcher, store: async (_d, _t, n) => `https://firebasestorage.googleapis.com/x/${n}` });
   assert.equal(cover?.id, 30);
   assert.equal(cover?.width, 960);
+});
+
+test('capa do lugar certo: descrições reais que estavam no ar com foto de outro país são barradas', () => {
+  const c = CITY_BY_SLUG;
+  const errados: Array<[string, string]> = [
+    ['porto-alegre-rs', 'opera-de-sydney, sydney, austrália'], ['fortaleza-ce', 'castelo, lua, lua-cheia'], ['santo-andre-sp', 'budapeste, hungria, ponte-das-correntes'],
+    ['palmas-to', 'maiorca, palma, catedral'], ['rio-branco-ac', 'estádio nacional, varsóvia, polônia'], ['macapa-ap', 'paisagem-urbana, skyline, roda-gigante'],
+    ['aracaju-se', 'londres, hora azul, inglaterra'], ['sao-jose-dos-campos-sp', 'são-petersburgo, rússia, paisagem-urbana'], ['vitoria-es', 'bruxelas, jubelpark, cinquantenaire'],
+    ['guarulhos-sp', 'louvre, pirâmide, museu'], ['sao-bernardo-do-campo-sp', 'roma, vaticano, rio-tibre'], ['belo-horizonte-mg', 'farol, baliza, paisagem-marinha'], ['campinas-sp', 'castelo, histórico, schloss bensberg'],
+  ];
+  for (const [slug, tags] of errados) assert.equal(coverPlace(tags, c[slug]), null, slug);
+  assert.equal(coverPlace('Landshut, Baviera, Alemanha'), null);
+  assert.equal(coverPlace('cristo, redentor, estátua', c['rio-de-janeiro-rj']), 'cidade');
+  assert.equal(coverPlace('porto alegre, guaíba, pôr do sol', c['porto-alegre-rs']), 'cidade');
+  assert.equal(coverPlace('hotel, lobby, corredor', c['fortaleza-ce']), 'neutro');
+  // nome que também é outra coisa precisa de Brasil ou do estado
+  assert.equal(coverPlace('palmas, praia, verão', c['palmas-to']), null);
+  assert.equal(coverPlace('natal, luzes, árvore', c['natal-rn']), null);
+  assert.equal(coverPlace('palmas, tocantins, ponte', c['palmas-to']), 'cidade');
+  // vista de cidade sem dizer qual não entra em post de cidade
+  assert.equal(coverPlace('cidade, noite, skyline', c['macapa-ap']), null);
+  assert.equal(coverPlace('cidade, noite, skyline'), 'neutro');
+});
+
+test('foto antiga errada some do post na hora e entra a arte com o nome da cidade; toda cidade tem arte', () => {
+  const cover: any = { url: 'https://firebasestorage.googleapis.com/x/pixabay-9.jpg', width: 1280, height: 853, alt: 'acompanhantes em Porto Alegre — opera-de-sydney, sydney, austrália', provider: 'pixabay', id: 9, creditUrl: 'https://pixabay.com/pt/photos/opera-de-sydney-sydney-9/' };
+  assert.match(postCover({ cover, focus: 'acompanhantes em Porto Alegre', title: 't', citySlug: 'porto-alegre-rs' }).url, /\/capas\/porto-alegre-rs\.jpg$/);
+  const rio: any = { ...cover, alt: 'acompanhantes em Rio de Janeiro — cristo, redentor, estátua', creditUrl: 'https://pixabay.com/pt/photos/cristo-redentor-estatua-9/' };
+  assert.equal(postCover({ cover: rio, focus: 'acompanhantes em Rio de Janeiro', title: 't', citySlug: 'rio-de-janeiro-rj' }).url, rio.url);
+  for (const c of CITIES) assert.ok(existsSync(new URL(`../public/capas/${c.slug}.jpg`, import.meta.url)), c.slug);
 });
