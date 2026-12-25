@@ -179,6 +179,11 @@ function verifySignature(req: Req, dataId: string) {
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw new HttpError(401, 'Assinatura inválida.');
 }
 
+/** O Mercado Pago respondeu que esse pagamento não existe (diferente de falha de rede ou demora). */
+export function pagamentoNaoExiste(e: any): boolean {
+  return Number(e?.status ?? e?.statusCode) === 404;
+}
+
 /**
  * Webhook do Mercado Pago — idempotente:
  * cada pagamento é processado UMA única vez (coleção payments/{paymentId} em transação).
@@ -199,8 +204,12 @@ export async function webhook(req: Req, res: Res) {
   let pay: any;
   try {
     pay = await new Payment(client).get({ id: dataId });
-  } catch {
-    return res.status(200).json({ ignored: 'not-found' });
+  } catch (e: any) {
+    // Pagamento que não existe: ignora. Qualquer outra falha (rede, demora, Mercado Pago fora do ar):
+    // responde erro para o Mercado Pago avisar de novo — senão a pessoa paga e o plano não entra.
+    if (pagamentoNaoExiste(e)) return res.status(200).json({ ignored: 'not-found' });
+    console.error('[webhook] falha ao consultar o pagamento', dataId, e?.status, e?.message);
+    throw new HttpError(503, 'Consulta do pagamento indisponível. Tente novamente.', 'MP_RETRY');
   }
 
   const special = parseSpecialReference(String(pay.external_reference || ''));
